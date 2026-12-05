@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Network Training Animation</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #fff; color: #1e293b; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 12px 20px; border-bottom: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+h1 { font-size: 1.15rem; color: #1d4ed8; }
+header span { color: #64748b; font-size: .85rem; }
+main { display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
+.column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+h2 { font-size: .92rem; margin-bottom: 8px; }
+button, select, input { font: inherit; color: inherit; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 9px; }
+button { cursor: pointer; }
+button:hover { background: #eff6ff; border-color: #93c5fd; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; min-width: 96px; }
+button.primary:hover { background: #1d4ed8; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tabs button { text-align: left; font-size: .82rem; }
+.tabs button.active { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; font-weight: 600; }
+.hint { color: #64748b; font-size: .8rem; margin-top: 6px; }
+.msg { font-size: .8rem; margin-top: 6px; color: #b45309; }
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+th, td { border-bottom: 1px solid #f1f5f9; padding: 4px 5px; text-align: left; vertical-align: middle; }
+th { color: #64748b; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f8fafc; }
+tbody tr.traced { background: #fef9c3; }
+td button { padding: 0 6px; border: none; color: #94a3b8; }
+.tag { font-size: .7rem; padding: 1px 6px; border-radius: 9px; background: #dbeafe; color: #1e40af; }
+.tag.val { background: #ffedd5; color: #9a3412; }
+.ok { color: #15803d; } .bad { color: #b91c1c; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.form-grid label { font-size: .75rem; color: #64748b; display: flex; flex-direction: column; gap: 2px; }
+.form-grid input, .form-grid select { width: 100%; }
+.wide { grid-column: 1 / -1; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .8rem; }
+fieldset { border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px 6px; }
+legend { font-size: .75rem; color: #64748b; padding: 0 4px; }
+.form-grid .checks label { flex-direction: row; align-items: center; color: #1e293b; }
+.form-grid .checks input { width: auto; }
+.labels { font-size: .74rem; color: #64748b; margin-top: 2px; }
+#drawPad { border: 1px dashed #94a3b8; border-radius: 6px; touch-action: none; cursor: crosshair; width: 140px; height: 140px; }
+summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
+#resultCanvas { width: 100%; height: 280px; display: block; }
+#netCanvas { width: 100%; height: 470px; display: block; border: 1px solid #f1f5f9; border-radius: 8px; margin-top: 10px; }
+#phaseText { min-height: 42px; font-size: .85rem; padding: 8px 10px; background: #f8fafc; border-radius: 6px; margin-top: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.stat { border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 9px; }
+.stat small { display: block; color: #64748b; font-size: .72rem; }
+.stat b { font-size: .98rem; font-variant-numeric: tabular-nums; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.options > label, .toggle { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: #475569; }
+.toggle { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
+.toggle label { display: flex; gap: 6px; align-items: center; color: #1e293b; font-weight: 600; }
+.toggle input[type=number] { width: 70px; padding: 2px 6px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.charts canvas { width: 100%; height: 210px; display: block; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Neural Network Training Animation</h1>
+  <span>Forward pass → loss → backpropagation → Adam update</span>
+</header>
+<main>
+  <div class="column">
+    <section class="card">
+      <h2>1. Dataset</h2>
+      <div class="tabs" id="datasetTabs">
+        <button data-key="movie">Binary: Movie Review</button>
+        <button data-key="digits">Multi-Class: Digits (MNIST)</button>
+        <button data-key="house">Regression: House Prices</button>
+        <button data-key="news">Multi-Label: News</button>
+      </div>
+      <p class="hint" id="datasetInfo"></p>
+    </section>
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2>Samples</h2><span class="hint" id="sampleCount"></span></div>
+      <table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table>
+      <div class="row" style="margin-top:8px;justify-content:space-between">
+        <button id="prevBtn">← Previous 10</button><span class="hint" id="pageInfo"></span><button id="nextBtn">Next 10 →</button>
+      </div>
+      <p class="hint">Click a row to send it through the network.</p>
+    </section>
+    <section class="card">
+      <h2>Custom data / Try an input</h2>
+      <div id="customForm"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="predictBtn">Predict</button>
+        <button id="addBtn">Add to dataset</button>
+      </div>
+      <div class="msg" id="customMsg"></div>
+    </section>
+    <details class="card">
+      <summary>Data tools</summary>
+      <div class="row" style="margin-top:8px">
+        <button id="exportBtn">Export CSV</button>
+        <button id="restoreBtn">Restore sample data</button>
+      </div>
+    </details>
+    <section class="card">
+      <h2 id="resultTitle">Result</h2>
+      <canvas id="resultCanvas"></canvas>
+    </section>
+  </div>
+
+  <div class="column">
+    <section class="card">
+      <div class="row">
+        <button class="primary" id="playBtn">▶ Train</button>
+        <button id="stepBtn">Step 1 batch</button>
+        <button id="resetBtn">Reset weights</button>
+        <label class="row">Speed
+          <select id="speed">
+            <option value="slow">Slow</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Fast</option>
+            <option value="turbo">Turbo (no per-batch animation)</option>
+          </select>
+        </label>
+        <span class="hint" id="archText" style="margin:0 0 0 auto"></span>
+      </div>
+      <canvas id="netCanvas"></canvas>
+      <div id="phaseText"></div>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section class="card">
+      <h2>2. Training options</h2>
+      <div class="options">
+        <label>Epochs<input type="number" id="epochs" min="1" max="5000"></label>
+        <label>Batch size<input type="number" id="batchSize" min="1" max="512"></label>
+        <label>Learning rate<input type="number" id="lr" min="0.0001" max="1" step="0.005"></label>
+        <label>Validation split
+          <select id="valSplit"><option value="0">0%</option><option value="0.2" selected>20%</option><option value="0.3">30%</option></select>
+        </label>
+        <label>Hidden layers (e.g. 8,8)<input type="text" id="hidden"></label>
+        <label>Hidden activation
+          <select id="hiddenAct"><option value="sigmoid">Sigmoid</option><option value="tanh">Tanh</option><option value="relu">ReLU</option></select>
+        </label>
+        <label>Output activation
+          <select id="outputAct"><option value="softmax">Softmax</option><option value="sigmoid">Sigmoid</option><option value="linear" hidden>Linear</option><option value="mixed" hidden>Sigmoid + Softmax</option></select>
+        </label>
+        <label>Optimizer<select disabled><option>Adam</option></select></label>
+        <div class="toggle">
+          <label><input type="checkbox" id="dropoutOn"> Dropout</label>
+          <span>Rate <input type="number" id="dropoutRate" value="0.2" min="0.05" max="0.8" step="0.05"></span>
+        </div>
+        <div class="toggle">
+          <label><input type="checkbox" id="bnOn"> Batch normalization</label>
+          <span>Applied before each hidden activation</span>
+        </div>
+        <div class="toggle">
+          <label><input type="checkbox" id="esOn"> Early stopping</label>
+          <span>Patience <input type="number" id="patience" value="20" min="1" max="500"></span>
+        </div>
+      </div>
+      <div class="msg" id="optionMsg"></div>
+    </section>
+    <section class="card charts">
+      <div><h2>Loss</h2><canvas id="lossCanvas"></canvas></div>
+      <div><h2 id="metricTitle">Accuracy</h2><canvas id="metricCanvas"></canvas></div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =================================================================
+   ENGINE: data, encoders, network, Adam, trainer (no DOM access)
+   ================================================================= */
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) {
+  return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+}
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* ---------- Dataset 1: movie reviews (binary) ---------- */
+const MOVIE_SEED = [
+  [1, 'A great film with an amazing cast'], [1, 'I loved every minute, truly excellent'],
+  [1, 'Brilliant direction and great music'], [1, 'So much fun, I loved the ending'],
+  [1, 'Excellent script and brilliant performances'], [1, 'Amazing visuals, really fun to watch'],
+  [1, 'Great pacing and an excellent finale'], [1, 'My kids loved it, such a fun night'],
+  [1, 'A brilliant and amazing experience'], [1, 'The lead actor was great, loved her too'],
+  [1, 'Fun adventure with amazing scenery'], [1, 'Excellent from start to finish, great work'],
+  [1, 'I loved the brilliant dialogue'], [1, 'An amazing, excellent surprise'],
+  [1, 'Great jokes, nonstop fun'], [1, 'Brilliant idea, I loved it'],
+  [0, 'A boring film with terrible pacing'], [0, 'Awful script, a complete waste of time'],
+  [0, 'Bad acting and a dull ending'], [0, 'So boring I fell asleep, awful'],
+  [0, 'Terrible effects and bad editing'], [0, 'A dull and boring experience'],
+  [0, 'What a waste, the jokes were awful'], [0, 'Bad plot, terrible characters'],
+  [0, 'The dialogue was dull and bad'], [0, 'A waste of money, truly terrible'],
+  [0, 'Boring scenes and a bad soundtrack'], [0, 'Awful sequel, dull from the start'],
+  [0, 'Terrible, I want my money back, a waste'], [0, 'Dull story and awful lighting'],
+  [0, 'Bad idea and boring execution'], [0, 'A terrible waste of a good cast']
+];
+const STOP_WORDS = new Set(('a an and the of to is was were it its i my me we he she her his they them this that these those with from for in on at ' +
+  'be been so such too very much really truly just movie film story acting what want back every minute time start finish ' +
+  'watch night work lead actor cast had has have as by or but if then than').split(' '));
+
+function tokenize(text) {
+  return (String(text).toLowerCase().match(/[a-z']+/g) || []).filter(w => w.length > 1 && !STOP_WORDS.has(w));
+}
+function buildVocab(samples, size) {
+  const stats = new Map();
+  for (const s of samples) {
+    for (const w of new Set(tokenize(s.text))) {
+      const e = stats.get(w) || [0, 0];
+      e[s.y]++;
+      stats.set(w, e);
+    }
+  }
+  return [...stats.entries()]
+    .map(([w, e]) => ({ w, diff: e[1] - e[0], total: e[0] + e[1] }))
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || b.total - a.total || a.w.localeCompare(b.w))
+    .slice(0, size)
+    .sort((a, b) => b.diff - a.diff || a.w.localeCompare(b.w))
+    .map(e => e.w);
+}
+
+/* ---------- Dataset 2: handwritten-style digits (multi-class) ---------- */
+function ellipsePts(cx, cy, rx, ry) {
+  return Array.from({ length: 15 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+}
+const DIGIT_STROKES = [
+  [ellipsePts(.5, .5, .3, .45)],
+  [[[.35, .2], [.55, .05], [.55, .95]]],
+  [[[.22, .22], [.4, .06], [.65, .06], [.78, .25], [.7, .45], [.2, .95], [.8, .95]]],
+  [[[.22, .1], [.6, .05], [.77, .22], [.65, .43], [.4, .5], [.68, .57], [.8, .76], [.62, .94], [.22, .9]]],
+  [[[.65, .95], [.65, .05], [.18, .67], [.85, .67]]],
+  [[[.75, .06], [.28, .06], [.25, .46], [.58, .42], [.78, .62], [.74, .85], [.52, .95], [.22, .88]]],
+  [[[.68, .06], [.4, .22], [.26, .5], [.24, .75], [.42, .94], [.66, .92], [.77, .72], [.64, .54], [.42, .52], [.27, .66]]],
+  [[[.18, .07], [.82, .07], [.45, .95]]],
+  [ellipsePts(.5, .27, .23, .22), ellipsePts(.5, .72, .28, .23)],
+  [[[.74, .34], [.58, .48], [.34, .46], [.23, .27], [.36, .08], [.62, .06], [.76, .2], [.74, .34], [.7, .65], [.55, .95]]]
+];
+function segDist(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len)) : 0;
+  return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+}
+function renderDigit(d, rng) {
+  const sx = 0.75 + rng() * 0.35, sy = 0.85 + rng() * 0.25;
+  const rot = (rng() - 0.5) * 0.35, shear = (rng() - 0.5) * 0.3;
+  const radius = 0.9 + rng() * 0.9;
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const strokes = DIGIT_STROKES[d].map(line => line.map(([x, y]) => {
+    const u = ((x - 0.5) * sx - (y - 0.5) * shear + (rng() - 0.5) * 0.06) * 20;
+    const v = ((y - 0.5) * sy + (rng() - 0.5) * 0.06) * 20;
+    return [14 + u * cos - v * sin, 14 + u * sin + v * cos];
+  }));
+  const grid = new Float64Array(784);
+  for (let r = 0; r < 28; r++) {
+    for (let c = 0; c < 28; c++) {
+      let best = 1e9;
+      for (const line of strokes) {
+        for (let i = 0; i < line.length - 1; i++) {
+          best = Math.min(best, segDist(c + 0.5, r + 0.5, line[i], line[i + 1]));
+        }
+      }
+      grid[r * 28 + c] = Math.max(0, Math.min(1, radius - best + 0.5));
+    }
+  }
+  return grid;
+}
+/* Crop to the ink, keep aspect ratio, centre and area-average down to 8x8.
+   Used for synthetic digits and the drawing pad alike. */
+function toDigit8(grid, n) {
+  let x0 = n, y0 = n, x1 = -1, y1 = -1;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (grid[r * n + c] > 0.2) {
+        x0 = Math.min(x0, c); x1 = Math.max(x1, c);
+        y0 = Math.min(y0, r); y1 = Math.max(y1, r);
+      }
+    }
+  }
+  const out = new Float64Array(64);
+  if (x1 < 0) return out;
+  const side = Math.max(x1 - x0 + 1, y1 - y0 + 1);
+  const left = (x0 + x1 + 1) / 2 - side / 2, top = (y0 + y1 + 1) / 2 - side / 2;
+  let max = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      let sum = 0;
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          const x = Math.floor(left + (c + (j + 0.5) / 4) * side / 8);
+          const y = Math.floor(top + (r + (i + 0.5) / 4) * side / 8);
+          if (x >= 0 && x < n && y >= 0 && y < n) sum += grid[y * n + x];
+        }
+      }
+      out[r * 8 + c] = sum / 16;
+      max = Math.max(max, sum / 16);
+    }
+  }
+  if (max > 0) for (let i = 0; i < 64; i++) out[i] /= max;
+  return out;
+}
+
+/* ---------- Dataset 4: multi-label news ---------- */
+const NEWS_GROUPS = [
+  { name: 'Topics', labels: ['Politics', 'Business', 'Technology', 'Sports', 'Health'] },
+  { name: 'Attributes', labels: ['Breaking', 'Analysis', 'Opinion', 'Local', 'Global'] },
+  { name: 'Emotion', labels: ['Informal', 'Formal', 'Academic'] }
+];
+const NEWS_LABELS = NEWS_GROUPS.flatMap(g => g.labels);
+/* Topics and Attributes are independent yes/no labels; Emotion is exactly one of three. */
+const NEWS_SIGMOIDS = NEWS_GROUPS[0].labels.length + NEWS_GROUPS[1].labels.length;
+const NEWS_PHRASES = {
+  Politics: ['the parliament election is set', 'parliament debates a new bill', 'the election campaign heats up'],
+  Business: ['market investors grow cautious', 'the stock market rallies', 'investors react to earnings'],
+  Technology: ['chip makers release software', 'a faster chip is unveiled', 'a software update ships'],
+  Sports: ['the championship match goes to overtime', 'fans cheer a dramatic match', 'the championship race tightens'],
+  Health: ['hospital staff test a vaccine', 'a hospital expands care', 'the vaccine rollout begins'],
+  Breaking: ['Breaking alert:', 'Breaking:', 'Alert:'],
+  Analysis: ['Analysis explains how', 'Analysis:', 'Our report explains why'],
+  Opinion: ['Opinion: we believe', 'Opinion:', 'We believe'],
+  Local: ['in the city neighborhood', 'across the city', 'in our neighborhood'],
+  Global: ['on a global and worldwide scale', 'with global impact', 'with worldwide impact'],
+  Informal: ['wow you guys', 'guys this is huge', 'wow what a day'],
+  Formal: ['officials stated', 'officials confirmed', 'a spokesperson stated'],
+  Academic: ['the study findings indicate', 'a peer reviewed study notes', 'the findings suggest']
+};
+function makeNews(n) {
+  const rng = makeRng(53);
+  const pick = list => list[Math.floor(rng() * list.length)];
+  const [topicNames, , tones] = NEWS_GROUPS.map(g => g.labels);
+  return Array.from({ length: n }, (_, i) => {
+    const topics = [topicNames[i % topicNames.length]];
+    if (rng() < 0.3) {
+      const second = pick(topicNames);
+      if (!topics.includes(second)) topics.push(second);
+    }
+    const format = pick(['Breaking', 'Analysis', 'Opinion']), scope = pick(['Local', 'Global']), tone = pick(tones);
+    const body = topics.map(t => pick(NEWS_PHRASES[t])).join(' while ');
+    return {
+      text: `${pick(NEWS_PHRASES[format])} ${body} ${pick(NEWS_PHRASES[scope])}, ${pick(NEWS_PHRASES[tone])}.`,
+      topics, attrs: [format, scope], tone
+    };
+  });
+}
+function newsTarget(s) {
+  return NEWS_LABELS.map(name => (s.topics.includes(name) || s.attrs.includes(name) || s.tone === name ? 1 : 0));
+}
+/* Network output -> 0/1 per label: threshold the sigmoids, arg-max the softmax group. */
+function decideLabels(out) {
+  const emotion = out.slice(NEWS_SIGMOIDS);
+  const best = NEWS_SIGMOIDS + emotion.indexOf(Math.max(...emotion));
+  return Array.from(out, (p, j) => (j < NEWS_SIGMOIDS ? (p >= 0.5 ? 1 : 0) : (j === best ? 1 : 0)));
+}
+/* The two most distinctive words for every label (at most 26 input neurons). */
+function buildNewsVocab(samples, perLabel) {
+  const docs = samples.map(s => ({ words: new Set(tokenize(s.text)), t: newsTarget(s) }));
+  const all = [...new Set(docs.flatMap(d => [...d.words]))].sort();
+  const vocab = [];
+  NEWS_LABELS.forEach((_, j) => {
+    const inside = docs.filter(d => d.t[j]), outside = docs.filter(d => !d.t[j]);
+    if (!inside.length) return;
+    const share = (set, w) => (set.length ? set.filter(d => d.words.has(w)).length / set.length : 0);
+    all.filter(w => !vocab.includes(w))
+      .map(w => ({ w, score: share(inside, w) - share(outside, w) }))
+      .filter(e => e.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, perLabel)
+      .forEach(e => vocab.push(e.w));
+  });
+  return vocab;
+}
+
+/* ---------- Sample data factories ---------- */
+function makeMovie() {
+  const list = MOVIE_SEED.map(([y, text]) => ({ y, text }));
+  return shuffle(list, makeRng(11));
+}
+function makeDigits(perClass) {
+  const rng = makeRng(23), list = [];
+  for (let i = 0; i < perClass; i++) {
+    for (let d = 0; d < 10; d++) list.push({ y: d, px: toDigit8(renderDigit(d, rng), 28) });
+  }
+  return list;
+}
+function makeHouses(n) {
+  const rng = makeRng(37);
+  return Array.from({ length: n }, () => {
+    const area = Math.round(40 + rng() * 210);
+    const beds = Math.max(1, Math.min(5, Math.round(area / 55 + gauss(rng) * 0.6)));
+    const age = Math.round(rng() * 40);
+    const dist = Math.round((1 + rng() * 29) * 10) / 10;
+    const price = Math.round(80 + 2.2 * area + 12 * beds - 1.8 * age - 3 * dist + gauss(rng) * 15);
+    return { x: [area, beds, age, dist], y: Math.max(30, price) };
+  });
+}
+/* ---------- Encoders: raw sample -> network input / target ---------- */
+function columnStats(rows) {
+  const d = rows.length ? rows[0].length : 4;
+  const mean = Array(d).fill(0), std = Array(d).fill(0);
+  for (const r of rows) for (let j = 0; j < d; j++) mean[j] += r[j] / rows.length;
+  for (const r of rows) for (let j = 0; j < d; j++) std[j] += (r[j] - mean[j]) ** 2 / rows.length;
+  return { mean, std: std.map(v => Math.sqrt(v) || 1) };
+}
+function fitEncoder(key, train, outputAct) {
+  const classTarget = (y, k) => Array.from({ length: k }, (_, i) => (i === y ? 1 : 0));
+  const binaryTarget = s => (outputAct === 'softmax' ? classTarget(s.y, 2) : [s.y]);
+  const binaryOut = outputAct === 'softmax' ? 2 : 1;
+  if (key === 'movie') {
+    const vocab = buildVocab(train, 12);
+    return {
+      task: 'binary', vocab, inputDim: vocab.length, outputDim: binaryOut, inputLabels: vocab,
+      classNames: ['Negative', 'Positive'],
+      x: s => { const words = new Set(tokenize(s.text)); return vocab.map(w => (words.has(w) ? 1 : 0)); },
+      t: binaryTarget
+    };
+  }
+  if (key === 'digits') {
+    return {
+      task: 'multi', inputDim: 64, outputDim: 10, inputLabels: [],
+      classNames: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+      x: s => Array.from(s.px), t: s => classTarget(s.y, 10)
+    };
+  }
+  if (key === 'house') {
+    const xs = columnStats(train.map(s => s.x)), ys = columnStats(train.map(s => [s.y]));
+    return {
+      task: 'reg', inputDim: 4, outputDim: 1, inputLabels: ['Area m²', 'Bedrooms', 'Age yrs', 'Dist km'],
+      classNames: ['Price'], yMean: ys.mean[0], yStd: ys.std[0],
+      x: s => s.x.map((v, j) => (v - xs.mean[j]) / xs.std[j]),
+      t: s => [(s.y - ys.mean[0]) / ys.std[0]]
+    };
+  }
+  const vocab = buildNewsVocab(train, 2);
+  return {
+    task: 'multilabel', vocab, inputDim: vocab.length, outputDim: NEWS_LABELS.length, inputLabels: vocab,
+    classNames: NEWS_LABELS,
+    x: s => { const words = new Set(tokenize(s.text)); return vocab.map(w => (words.has(w) ? 1 : 0)); },
+    t: newsTarget
+  };
+}
+
+/* ---------- Network ---------- */
+const ACT = {
+  sigmoid: { f: z => 1 / (1 + Math.exp(-z)), d: a => a * (1 - a) },
+  tanh: { f: z => Math.tanh(z), d: a => 1 - a * a },
+  relu: { f: z => (z > 0 ? z : 0), d: a => (a > 0 ? 1 : 0) }
+};
+const matrix = (n, m) => Array.from({ length: n }, () => new Float64Array(m));
+
+class Network {
+  constructor({ sizes, hidden = 'sigmoid', output = 'softmax', batchNorm = false, dropout = 0, seed = 1 }) {
+    Object.assign(this, { sizes, hidden, output, batchNorm, dropout });
+    this.rng = makeRng(seed);
+    this.t = 0;
+    this.layers = [];
+    for (let l = 1; l < sizes.length; l++) {
+      const nIn = sizes[l - 1], nOut = sizes[l], isOutput = l === sizes.length - 1;
+      const limit = Math.sqrt(6 / (hidden === 'relu' && !isOutput ? nIn : nIn + nOut));
+      const layer = {
+        nIn, nOut, isOutput, bn: batchNorm && !isOutput,
+        W: Float64Array.from({ length: nIn * nOut }, () => (this.rng() * 2 - 1) * limit),
+        b: new Float64Array(nOut)
+      };
+      if (layer.bn) {
+        layer.gamma = new Float64Array(nOut).fill(1);
+        layer.beta = new Float64Array(nOut);
+        layer.runMean = new Float64Array(nOut);
+        layer.runVar = new Float64Array(nOut).fill(1);
+      }
+      layer.adam = {};
+      for (const name of layer.bn ? ['W', 'gamma', 'beta'] : ['W', 'b']) {
+        layer.adam[name] = { m: new Float64Array(layer[name].length), v: new Float64Array(layer[name].length) };
+      }
+      this.layers.push(layer);
+    }
+  }
+
+  forward(X, training) {
+    const N = X.length;
+    let prev = X.map(r => Float64Array.from(r));
+    const cache = { input: prev, layers: [] };
+    for (const L of this.layers) {
+      const z = matrix(N, L.nOut);
+      for (let s = 0; s < N; s++) {
+        for (let j = 0; j < L.nOut; j++) {
+          let sum = L.bn ? 0 : L.b[j];
+          for (let i = 0; i < L.nIn; i++) sum += L.W[j * L.nIn + i] * prev[s][i];
+          z[s][j] = sum;
+        }
+      }
+      let pre = z, xhat = null, std = null;
+      if (L.bn) {
+        pre = matrix(N, L.nOut);
+        xhat = matrix(N, L.nOut);
+        std = new Float64Array(L.nOut);
+        const useBatch = training && N > 1;
+        for (let j = 0; j < L.nOut; j++) {
+          let mean = L.runMean[j], variance = L.runVar[j];
+          if (useBatch) {
+            mean = 0; variance = 0;
+            for (let s = 0; s < N; s++) mean += z[s][j] / N;
+            for (let s = 0; s < N; s++) variance += (z[s][j] - mean) ** 2 / N;
+            L.runMean[j] = 0.9 * L.runMean[j] + 0.1 * mean;
+            L.runVar[j] = 0.9 * L.runVar[j] + 0.1 * variance;
+          }
+          std[j] = Math.sqrt(variance + 1e-5);
+          for (let s = 0; s < N; s++) {
+            xhat[s][j] = (z[s][j] - mean) / std[j];
+            pre[s][j] = L.gamma[j] * xhat[s][j] + L.beta[j];
+          }
+        }
+      }
+      const raw = matrix(N, L.nOut), out = matrix(N, L.nOut);
+      let mask = null;
+      if (L.isOutput) {
+        for (let s = 0; s < N; s++) {
+          if (this.output === 'softmax') {
+            const max = Math.max(...pre[s]);
+            let total = 0;
+            for (let j = 0; j < L.nOut; j++) { out[s][j] = Math.exp(pre[s][j] - max); total += out[s][j]; }
+            for (let j = 0; j < L.nOut; j++) out[s][j] /= total;
+          } else if (this.output === 'mixed') {
+            for (let j = 0; j < NEWS_SIGMOIDS; j++) out[s][j] = ACT.sigmoid.f(pre[s][j]);
+            const max = Math.max(...pre[s].slice(NEWS_SIGMOIDS));
+            let total = 0;
+            for (let j = NEWS_SIGMOIDS; j < L.nOut; j++) { out[s][j] = Math.exp(pre[s][j] - max); total += out[s][j]; }
+            for (let j = NEWS_SIGMOIDS; j < L.nOut; j++) out[s][j] /= total;
+          } else {
+            for (let j = 0; j < L.nOut; j++) out[s][j] = this.output === 'sigmoid' ? ACT.sigmoid.f(pre[s][j]) : pre[s][j];
+          }
+          raw[s].set(out[s]);
+        }
+      } else {
+        const f = ACT[this.hidden].f;
+        if (training && this.dropout > 0) mask = matrix(N, L.nOut);
+        for (let s = 0; s < N; s++) {
+          for (let j = 0; j < L.nOut; j++) {
+            raw[s][j] = f(pre[s][j]);
+            if (mask) mask[s][j] = this.rng() < this.dropout ? 0 : 1 / (1 - this.dropout);
+            out[s][j] = raw[s][j] * (mask ? mask[s][j] : 1);
+          }
+        }
+      }
+      cache.layers.push({ raw, out, mask, xhat, std, usedBatchStats: L.bn && training && N > 1 });
+      prev = out;
+    }
+    cache.output = prev;
+    return cache;
+  }
+
+  loss(Y, T) {
+    let sum = 0;
+    const clip = p => Math.min(1 - 1e-12, Math.max(1e-12, p));
+    for (let s = 0; s < Y.length; s++) {
+      for (let j = 0; j < Y[s].length; j++) {
+        const y = Y[s][j], t = T[s][j];
+        if (this.output === 'softmax' || (this.output === 'mixed' && j >= NEWS_SIGMOIDS)) sum -= t * Math.log(clip(y));
+        else if (this.output === 'sigmoid' || this.output === 'mixed') sum -= t * Math.log(clip(y)) + (1 - t) * Math.log(clip(1 - y));
+        else sum += (y - t) ** 2;
+      }
+    }
+    return sum / Y.length;
+  }
+
+  backward(cache, T) {
+    const N = T.length;
+    const scale = (this.output === 'linear' ? 2 : 1) / N;
+    let delta = cache.output.map((row, s) => Float64Array.from(row, (y, j) => (y - T[s][j]) * scale));
+    const grads = [];
+    for (let l = this.layers.length - 1; l >= 0; l--) {
+      const L = this.layers[l], c = cache.layers[l];
+      const g = { W: new Float64Array(L.W.length) };
+      let dz = delta;
+      if (L.bn) {
+        g.gamma = new Float64Array(L.nOut);
+        g.beta = new Float64Array(L.nOut);
+        dz = matrix(N, L.nOut);
+        for (let j = 0; j < L.nOut; j++) {
+          let sumD = 0, sumDX = 0;
+          for (let s = 0; s < N; s++) {
+            g.gamma[j] += delta[s][j] * c.xhat[s][j];
+            g.beta[j] += delta[s][j];
+            sumD += delta[s][j] * L.gamma[j];
+            sumDX += delta[s][j] * L.gamma[j] * c.xhat[s][j];
+          }
+          for (let s = 0; s < N; s++) {
+            const d = delta[s][j] * L.gamma[j];
+            dz[s][j] = c.usedBatchStats ? (d - sumD / N - c.xhat[s][j] * sumDX / N) / c.std[j] : d / c.std[j];
+          }
+        }
+      } else {
+        g.b = new Float64Array(L.nOut);
+        for (let s = 0; s < N; s++) for (let j = 0; j < L.nOut; j++) g.b[j] += delta[s][j];
+      }
+      const input = l === 0 ? cache.input : cache.layers[l - 1].out;
+      for (let s = 0; s < N; s++) {
+        for (let j = 0; j < L.nOut; j++) {
+          const d = dz[s][j];
+          if (!d) continue;
+          for (let i = 0; i < L.nIn; i++) g.W[j * L.nIn + i] += d * input[s][i];
+        }
+      }
+      g.nodeDelta = Float64Array.from(delta[0]);
+      grads[l] = g;
+      if (l > 0) {
+        const below = cache.layers[l - 1], deriv = ACT[this.hidden].d;
+        const next = matrix(N, L.nIn);
+        for (let s = 0; s < N; s++) {
+          for (let i = 0; i < L.nIn; i++) {
+            let sum = 0;
+            for (let j = 0; j < L.nOut; j++) sum += dz[s][j] * L.W[j * L.nIn + i];
+            next[s][i] = sum * (below.mask ? below.mask[s][i] : 1) * deriv(below.raw[s][i]);
+          }
+        }
+        delta = next;
+      }
+    }
+    return grads;
+  }
+
+  adamStep(grads, lr) {
+    const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+    this.t++;
+    const c1 = 1 - b1 ** this.t, c2 = 1 - b2 ** this.t;
+    this.layers.forEach((L, l) => {
+      for (const name in L.adam) {
+        const p = L[name], g = grads[l][name], { m, v } = L.adam[name];
+        for (let k = 0; k < p.length; k++) {
+          m[k] = b1 * m[k] + (1 - b1) * g[k];
+          v[k] = b2 * v[k] + (1 - b2) * g[k] * g[k];
+          p[k] -= lr * (m[k] / c1) / (Math.sqrt(v[k] / c2) + eps);
+        }
+      }
+    });
+  }
+
+  snapshot() {
+    return this.layers.map(L => {
+      const copy = {};
+      for (const k of ['W', 'b', 'gamma', 'beta', 'runMean', 'runVar']) if (L[k]) copy[k] = L[k].slice();
+      return copy;
+    });
+  }
+  restore(snap) {
+    this.layers.forEach((L, l) => { for (const k in snap[l]) L[k].set(snap[l][k]); });
+  }
+  paramCount() {
+    return this.layers.reduce((n, L) => n + L.W.length + (L.bn ? 2 * L.nOut : L.nOut), 0);
+  }
+}
+
+/* ---------- Trainer: mini-batches, history, early stopping ---------- */
+class Trainer {
+  constructor(net, data, enc, opts) {
+    Object.assign(this, { net, data, enc, opts });
+    this.rng = makeRng(99);
+    this.epoch = 0;
+    this.history = [];
+    this.queue = [];
+    this.best = { loss: Infinity, epoch: 0, weights: null };
+    this.wait = 0;
+    this.done = false;
+    this.reason = '';
+  }
+
+  newEpoch() {
+    const order = shuffle(this.data.X.map((_, i) => i), this.rng);
+    const size = Math.max(this.net.batchNorm ? 2 : 1, Math.min(this.opts.batchSize, order.length));
+    this.queue = [];
+    for (let i = 0; i < order.length; i += size) this.queue.push(order.slice(i, i + size));
+    /* batch norm cannot normalise a single sample, so merge a lone leftover */
+    if (this.net.batchNorm && this.queue.length > 1 && this.queue[this.queue.length - 1].length === 1) {
+      const lone = this.queue.pop();
+      this.queue[this.queue.length - 1].push(...lone);
+    }
+    this.batchCount = this.queue.length;
+  }
+
+  evaluate(X, T) {
+    if (!X.length) return null;
+    const Y = this.net.forward(X, false).output;
+    let metric = 0;
+    if (this.enc.task === 'multilabel') {
+      /* micro-averaged F1 over every (sample, label) decision */
+      let tp = 0, wrong = 0;
+      Y.forEach((y, s) => decideLabels(y).forEach((p, j) => {
+        if (p && T[s][j]) tp++;
+        else if (p !== T[s][j]) wrong++;
+      }));
+      return { loss: this.net.loss(Y, T), metric: tp ? 2 * tp / (2 * tp + wrong) : 0 };
+    }
+    for (let s = 0; s < Y.length; s++) {
+      if (this.enc.task === 'reg') metric += Math.abs(Y[s][0] - T[s][0]) * this.enc.yStd;
+      else if (Y[s].length === 1) metric += (Y[s][0] >= 0.5 ? 1 : 0) === T[s][0] ? 1 : 0;
+      else metric += Y[s].indexOf(Math.max(...Y[s])) === T[s].indexOf(1) ? 1 : 0;
+    }
+    return { loss: this.net.loss(Y, T), metric: metric / Y.length };
+  }
+
+  /* Train exactly one mini-batch and return everything the animation needs. */
+  step(trace) {
+    if (this.done) return null;
+    if (!this.queue.length) this.newEpoch();
+    const batch = this.queue.shift();
+    const X = batch.map(i => this.data.X[i]), T = batch.map(i => this.data.T[i]);
+    const before = trace ? this.net.snapshot() : null;
+    const cache = this.net.forward(X, true);
+    const loss = this.net.loss(cache.output, T);
+    const grads = this.net.backward(cache, T);
+    this.net.adamStep(grads, this.opts.lr);
+    const info = {
+      loss, size: batch.length, sampleIndex: batch[0], target: T[0], cache, grads, before,
+      batch: this.batchCount - this.queue.length, batches: this.batchCount, epoch: this.epoch + 1, epochDone: false
+    };
+    if (!this.queue.length) { this.endEpoch(); info.epochDone = true; }
+    return info;
+  }
+
+  endEpoch() {
+    this.epoch++;
+    const train = this.evaluate(this.data.X, this.data.T);
+    const val = this.evaluate(this.data.Xv, this.data.Tv);
+    this.history.push({ train, val });
+    const { earlyStop, patience, epochs } = this.opts;
+    if (earlyStop) {
+      const monitored = (val || train).loss;
+      if (monitored < this.best.loss - 1e-4) {
+        this.best = { loss: monitored, epoch: this.epoch, weights: this.net.snapshot() };
+        this.wait = 0;
+      } else {
+        this.wait++;
+      }
+    }
+    const stopped = earlyStop && this.wait >= patience;
+    if (stopped || this.epoch >= epochs) {
+      this.done = true;
+      if (earlyStop && this.best.weights) this.net.restore(this.best.weights);
+      this.reason = stopped
+        ? `Early stopping at epoch ${this.epoch}: no improvement for ${patience} epochs. Restored weights from epoch ${this.best.epoch}.`
+        : `Finished ${this.epoch} epochs.` + (earlyStop ? ` Restored best weights (epoch ${this.best.epoch}).` : '');
+    }
+  }
+}
+
+function prepareData(key, samples, outputAct, valSplit) {
+  const order = shuffle(samples.map((_, i) => i), makeRng(7));
+  const nVal = samples.length >= 10 ? Math.floor(samples.length * valSplit) : 0;
+  const val = order.slice(0, nVal).map(i => samples[i]);
+  const train = order.slice(nVal).map(i => samples[i]);
+  const enc = fitEncoder(key, train, outputAct);
+  return {
+    enc,
+    data: { train, val, X: train.map(enc.x), T: train.map(enc.t), Xv: val.map(enc.x), Tv: val.map(enc.t) }
+  };
+}
+
+/* =================================================================
+   INTERFACE: dataset panel, training loop, canvas animation, charts
+   ================================================================= */
+const $ = id => document.getElementById(id);
+const BLUE = '#2563eb', ORANGE = '#ea580c', INK = '#1e293b', MUTED = '#64748b';
+const SPEEDS = { slow: 950, normal: 380, fast: 110 };
+
+const DATASETS = {
+  movie: {
+    make: makeMovie, defaults: { hidden: '8', batchSize: 4, lr: 0.02, epochs: 100 },
+    info: 'Is a review positive or negative? Each input neuron is 1 if that keyword appears in the review (bag of words, 12 keywords picked from the training rows).',
+  },
+  digits: {
+    make: () => makeDigits(30), defaults: { hidden: '12,12', batchSize: 16, lr: 0.02, epochs: 80 },
+    info: 'Recognise digits 0–9 from an 8×8 image (64 inputs). Built-in samples are generated, MNIST-style digits. Draw your own and add them to the dataset.',
+  },
+  house: {
+    make: () => makeHouses(120), defaults: { hidden: '8,8', batchSize: 8, lr: 0.02, epochs: 200 },
+    info: 'Predict a house price (thousands of $) from area, bedrooms, age and distance to the centre. Synthetic data; inputs and price are standardised.',
+  },
+  news: {
+    make: () => makeNews(150), defaults: { hidden: '12', batchSize: 8, lr: 0.02, epochs: 100 },
+    info: 'One news item can have several labels: Topics (domains), Attributes (format / scope) and one Emotion (Informal, Formal or Academic). Inputs are keywords found in the text. Samples are generated from phrase templates.'
+  }
+};
+
+const state = {
+  key: 'movie', samples: {}, page: 0, net: null, trainer: null, enc: null, data: null,
+  playing: false, anim: null, view: null, hover: null, traced: null, turboShown: 0
+};
+
+/* ---------- Model setup ---------- */
+const clampNum = (id, lo, hi, fallback) => {
+  const v = parseFloat($(id).value);
+  return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+};
+function trainingOptions() {
+  return {
+    epochs: Math.round(clampNum('epochs', 1, 5000, 100)),
+    batchSize: Math.round(clampNum('batchSize', 1, 512, 8)),
+    lr: clampNum('lr', 0.0001, 1, 0.02),
+    earlyStop: $('esOn').checked,
+    patience: Math.round(clampNum('patience', 1, 500, 20))
+  };
+}
+function hiddenSizes() {
+  const parts = $('hidden').value.split(/[,\s-]+/).filter(Boolean).map(Number);
+  const valid = parts.length >= 1 && parts.length <= 4 && parts.every(n => Number.isInteger(n) && n >= 1 && n <= 16);
+  $('optionMsg').textContent = valid ? '' : 'Hidden layers: use 1–4 layers of 1–16 neurons, e.g. 8,8. Using the dataset default.';
+  return valid ? parts : DATASETS[state.key].defaults.hidden.split(',').map(Number);
+}
+
+function rebuild(message) {
+  const samples = state.samples[state.key];
+  const outputSelect = $('outputAct');
+  const isReg = state.key === 'house';
+  outputSelect.querySelector('[value=linear]').hidden = !isReg;
+  const isNews = state.key === 'news';
+  outputSelect.querySelector('[value=mixed]').hidden = !isNews;
+  outputSelect.disabled = isReg || isNews || state.key === 'digits';
+  if (isReg) outputSelect.value = 'linear';
+  else if (isNews) outputSelect.value = 'mixed';
+  else if (state.key === 'digits' || outputSelect.value === 'linear' || outputSelect.value === 'mixed') outputSelect.value = 'softmax';
+
+  const output = outputSelect.value;
+  const { enc, data } = prepareData(state.key, samples, output, parseFloat($('valSplit').value));
+  state.enc = enc;
+  state.data = data;
+  state.anim = null;
+  state.view = null;
+  state.traced = null;
+  setPlaying(false);
+
+  if (data.X.length < 2 || enc.inputDim === 0) {
+    state.net = state.trainer = null;
+    setPhase('<b>Not enough data.</b> Add at least two samples' + (state.key === 'movie' || isNews ? ' that contain descriptive words.' : '.'));
+  } else {
+    const hidden = hiddenSizes();
+    state.net = new Network({
+      sizes: [enc.inputDim, ...hidden, enc.outputDim],
+      hidden: $('hiddenAct').value, output,
+      batchNorm: $('bnOn').checked,
+      dropout: $('dropoutOn').checked ? clampNum('dropoutRate', 0.05, 0.8, 0.2) : 0,
+      seed: 5
+    });
+    state.trainer = new Trainer(state.net, data, enc, trainingOptions());
+    setPhase(message || 'Ready. Press <b>Train</b> to watch it learn, or <b>Step 1 batch</b> to go through one update at a time.');
+    $('archText').textContent = `${state.net.sizes.join(' → ')}  ·  ${state.net.paramCount()} parameters`;
+  }
+  const explain = isReg ? 'Regression predicts one unbounded number, so the output is Linear (Softmax over one neuron is always 1) and the loss is MSE.' : '';
+  const note = isNews ? 'Multi-label: each Topic and Attribute has its own Sigmoid, so several can be on at once (≥ 50%). Emotion is one of three, so those outputs share a Softmax.' : explain;
+  if (note && !$('optionMsg').textContent) $('optionMsg').textContent = note;
+  $('metricTitle').textContent = isReg ? 'Mean absolute error ($k)' : isNews ? 'Micro-F1 score' : 'Accuracy';
+  refreshPanels();
+}
+
+function selectDataset(key) {
+  state.key = key;
+  state.page = 0;
+  state.samples[key] = state.samples[key] || DATASETS[key].make();
+  const def = DATASETS[key].defaults;
+  for (const id in def) $(id).value = def[id];
+  $('outputAct').value = key === 'house' ? 'linear' : 'softmax';
+  [...$('datasetTabs').children].forEach(b => b.classList.toggle('active', b.dataset.key === key));
+  $('datasetInfo').textContent = DATASETS[key].info;
+  $('customMsg').textContent = '';
+  buildCustomForm();
+  rebuild();
+}
+
+/* ---------- Dataset table ---------- */
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const className = i => state.enc.classNames[i];
+
+function predictBatch(X) {
+  return X.length && state.net ? state.net.forward(X, false).output : [];
+}
+const labelNames = vector => NEWS_GROUPS.map(group => group.labels.filter(n => vector[NEWS_LABELS.indexOf(n)]).join(', ') || '–').join(' | ');
+function describeOutput(out) {
+  const enc = state.enc;
+  if (enc.task === 'reg') {
+    const value = out[0] * enc.yStd + enc.yMean;
+    return { value, text: `$${value.toFixed(0)}k` };
+  }
+  if (enc.task === 'multilabel') {
+    const value = decideLabels(out);
+    return { value, text: labelNames(value) };
+  }
+  const cls = out.length === 1 ? (out[0] >= 0.5 ? 1 : 0) : out.indexOf(Math.max(...out));
+  const p = out.length === 1 ? (cls ? out[0] : 1 - out[0]) : out[cls];
+  return { value: cls, p, text: `${enc.classNames[cls]} (${(p * 100).toFixed(0)}%)` };
+}
+function thumbnail(px, size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 8;
+  const g = c.getContext('2d');
+  px.forEach((v, i) => { g.fillStyle = `rgba(15,23,42,${v})`; g.fillRect(i % 8, Math.floor(i / 8), 1, 1); });
+  return `<img src="${c.toDataURL()}" width="${size}" height="${size}" style="image-rendering:pixelated" alt="digit">`;
+}
+
+function renderTable() {
+  const samples = state.samples[state.key];
+  const pages = Math.max(1, Math.ceil(samples.length / 10));
+  state.page = Math.max(0, Math.min(state.page, pages - 1));
+  const start = state.page * 10;
+  const rows = samples.slice(start, start + 10);
+  const heads = { movie: ['Review', 'Label'], digits: ['Image', 'Label'], house: ['Area', 'Beds', 'Age', 'Dist', 'Price'], news: ['News and labels (Topics | Attributes | Emotion)'] }[state.key];
+  const isNews = state.key === 'news';
+  $('tableHead').innerHTML = `<tr><th>#</th>${heads.map(h => `<th>${h}</th>`).join('')}${isNews ? '' : '<th>Predicted</th>'}<th>Set</th><th></th></tr>`;
+  const outputs = predictBatch(rows.map(state.enc.x));
+  const valSet = new Set(state.data.val);
+  $('tableBody').innerHTML = rows.map((s, i) => {
+    let cells;
+    if (state.key === 'movie') cells = [escapeHtml(s.text), s.y ? 'Positive' : 'Negative'];
+    else if (state.key === 'digits') cells = [thumbnail(s.px, 28), s.y];
+    else if (state.key === 'house') cells = [...s.x, `$${s.y}k`];
+    else {
+      const truth = newsTarget(s);
+      let guess = '';
+      if (outputs.length) {
+        const d = describeOutput(outputs[i]);
+        guess = `<div class="labels">Pred: <span class="${d.value.every((v, j) => v === truth[j]) ? 'ok' : 'bad'}">${d.text}</span></div>`;
+      }
+      cells = [`${escapeHtml(s.text)}<div class="labels">True: ${labelNames(truth)}</div>${guess}`];
+    }
+    let pred = '–';
+    if (outputs.length && !isNews) {
+      const d = describeOutput(outputs[i]);
+      pred = state.enc.task === 'reg' ? d.text : `<span class="${d.value === s.y ? 'ok' : 'bad'}">${d.text}</span>`;
+    }
+    const isVal = valSet.has(s);
+    return `<tr data-i="${start + i}" class="${state.traced === s ? 'traced' : ''}"><td>${start + i + 1}</td>${cells.map(c => `<td>${c}</td>`).join('')}
+      ${isNews ? '' : `<td>${pred}</td>`}<td><span class="tag ${isVal ? 'val' : ''}">${isVal ? 'val' : 'train'}</span></td><td><button title="Delete">✕</button></td></tr>`;
+  }).join('');
+  $('sampleCount').textContent = `${samples.length} total · ${state.data.train.length} train / ${state.data.val.length} validation`;
+  $('pageInfo').textContent = `Page ${state.page + 1} of ${pages}`;
+  $('prevBtn').disabled = state.page === 0;
+  $('nextBtn').disabled = state.page >= pages - 1;
+}
+
+/* ---------- Custom input form ---------- */
+let pad = null;
+function buildCustomForm() {
+  const form = $('customForm');
+  const number = (id, label, value, step) => `<label>${label}<input type="number" id="${id}" value="${value}" step="${step}"></label>`;
+  pad = null;
+  if (state.key === 'movie') {
+    form.innerHTML = `<div class="form-grid"><label class="wide">Review text<input type="text" id="cText" value="What a fun and brilliant film"></label>
+      <label>True label (for adding)<select id="cLabel"><option value="1">Positive</option><option value="0">Negative</option></select></label></div>`;
+  } else if (state.key === 'digits') {
+    form.innerHTML = `<div class="row" style="align-items:flex-start"><canvas id="drawPad" width="140" height="140"></canvas>
+      <div class="column" style="gap:8px"><button id="clearPad">Clear drawing</button>
+      <label class="hint">True label (for adding) <select id="cLabel">${[...Array(10).keys()].map(d => `<option>${d}</option>`).join('')}</select></label>
+      <span class="hint">Draw one digit,<br>then press Predict.</span></div></div>`;
+    setupPad();
+  } else if (state.key === 'house') {
+    form.innerHTML = `<div class="form-grid">${number('c0', 'Area (m²)', 120, 5)}${number('c1', 'Bedrooms', 3, 1)}${number('c2', 'Age (years)', 10, 1)}
+      ${number('c3', 'Distance (km)', 6, 0.5)}${number('cLabel', 'True price $k (for adding)', 340, 10)}</div>`;
+  } else {
+    const boxes = (group, name, checked) => `<fieldset class="wide"><legend>${group.name} (true labels, for adding)</legend><div class="checks">${group.labels.map(l =>
+      `<label><input type="checkbox" name="${name}" value="${l}" ${checked.includes(l) ? 'checked' : ''}> ${l}</label>`).join('')}</div></fieldset>`;
+    form.innerHTML = `<div class="form-grid"><label class="wide">News text<input type="text" id="cText" value="Breaking: the stock market rallies across the city, officials stated."></label>
+      ${boxes(NEWS_GROUPS[0], 'cTopic', ['Business'])}${boxes(NEWS_GROUPS[1], 'cAttr', ['Breaking', 'Local'])}
+      <label class="wide">Emotion (true label, for adding)<select id="cLabel">${NEWS_GROUPS[2].labels.map(l => `<option ${l === 'Formal' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="hint wide" id="keywordHint" style="margin:0"></p></div>`;
+  }
+}
+function setupPad() {
+  const c = $('drawPad'), g = c.getContext('2d');
+  g.lineWidth = 12;
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#0f172a';
+  pad = { canvas: c, used: false };
+  let last = null;
+  const pos = e => {
+    const r = c.getBoundingClientRect();
+    return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height];
+  };
+  const line = (a, b) => { g.beginPath(); g.moveTo(...a); g.lineTo(b[0] + 0.01, b[1]); g.stroke(); pad.used = true; };
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); last = pos(e); line(last, last); });
+  c.addEventListener('pointermove', e => { if (last) { const p = pos(e); line(last, p); last = p; } });
+  c.addEventListener('pointerup', () => (last = null));
+  c.addEventListener('pointercancel', () => (last = null));
+  $('clearPad').addEventListener('click', () => { g.clearRect(0, 0, c.width, c.height); pad.used = false; });
+}
+function readCustom() {
+  if (state.key === 'news') {
+    const text = $('cText').value.trim();
+    if (!text) return { error: 'Type a news item first.' };
+    const ticked = name => [...document.querySelectorAll(`input[name=${name}]:checked`)].map(box => box.value);
+    return { sample: { text, topics: ticked('cTopic'), attrs: ticked('cAttr'), tone: $('cLabel').value } };
+  }
+  if (state.key === 'movie') {
+    const text = $('cText').value.trim();
+    if (!text) return { error: 'Type a review first.' };
+    return { sample: { text, y: Number($('cLabel').value) } };
+  }
+  if (state.key === 'digits') {
+    if (!pad.used) return { error: 'Draw a digit first.' };
+    const small = document.createElement('canvas');
+    small.width = small.height = 28;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    g.drawImage(pad.canvas, 0, 0, 28, 28);
+    const rgba = g.getImageData(0, 0, 28, 28).data;
+    const grid = Float64Array.from({ length: 784 }, (_, i) => rgba[i * 4 + 3] / 255);
+    return { sample: { px: toDigit8(grid, 28), y: Number($('cLabel').value) } };
+  }
+  const n = 4;
+  const x = [...Array(n).keys()].map(i => parseFloat($('c' + i).value));
+  const y = parseFloat($('cLabel').value);
+  if (x.some(v => !Number.isFinite(v)) || !Number.isFinite(y)) return { error: 'Fill in every field with a number.' };
+  return { sample: { x, y } };
+}
+
+/* ---------- Export ---------- */
+function toCsv() {
+  return state.samples[state.key].map(s => {
+    if (state.key === 'movie') return `${s.y},"${s.text.replace(/"/g, '""')}"`;
+    if (state.key === 'digits') {
+      /* 8×8 upsampled to the 28×28 MNIST row layout */
+      const px = Array.from({ length: 784 }, (_, i) => Math.round(s.px[Math.floor(Math.floor(i / 28) / 3.5) * 8 + Math.floor((i % 28) / 3.5)] * 255));
+      return [s.y, ...px].join(',');
+    }
+    if (state.key === 'news') return `"${s.text.replace(/"/g, '""')}",${s.topics.join(';')},${s.attrs.join(';')},${s.tone}`;
+    return [...s.x, s.y].join(',');
+  }).join('\n');
+}
+
+/* ---------- Training control ---------- */
+function setPlaying(on) {
+  state.playing = on;
+  $('playBtn').textContent = on ? '❚❚ Pause' : state.trainer && state.trainer.done ? '↻ Train again' : '▶ Train';
+}
+function startStep() {
+  const info = state.trainer.step(true);
+  if (!info) return;
+  state.traced = state.data.train[info.sampleIndex];
+  state.anim = makeAnim('train', info);
+  renderTable();
+}
+function makeAnim(type, info) {
+  const segments = state.net.layers.length;
+  const unit = SPEEDS[$('speed').value] || SPEEDS.fast;
+  const phases = [];
+  for (let l = 0; l < segments; l++) phases.push({ kind: 'forward', l, dur: unit });
+  phases.push({ kind: 'loss', dur: unit * 1.6 });
+  if (type === 'train') {
+    for (let l = segments - 1; l >= 0; l--) phases.push({ kind: 'backward', l, dur: unit });
+    phases.push({ kind: 'update', dur: unit * 1.6 });
+  }
+  return { type, info, phases, index: 0, time: 0 };
+}
+function finishAnim() {
+  const anim = state.anim;
+  state.view = anim.info;
+  state.anim = null;
+  if (anim.type !== 'train') return;
+  if (anim.info.epochDone) { renderTable(); drawResult(); drawCharts(); }
+  updateStats();
+  if (state.trainer.done) {
+    setPlaying(false);
+    setPhase(`<b>Training complete.</b> ${state.trainer.reason}`);
+    renderTable();
+    drawResult();
+  }
+}
+function turboTick(now) {
+  const start = performance.now();
+  let info = null;
+  do { info = state.trainer.step(false) || info; } while (!state.trainer.done && performance.now() - start < 12);
+  state.view = info;
+  if (state.trainer.done) {
+    setPlaying(false);
+    setPhase(`<b>Training complete.</b> ${state.trainer.reason}`);
+  } else {
+    setPhase(`<b>Turbo training</b> — epoch ${state.trainer.epoch + 1}. Connection colours and widths show the weights changing.`);
+  }
+  if (now - state.turboShown > 150 || state.trainer.done) {
+    state.turboShown = now;
+    renderTable();
+    drawResult();
+    drawCharts();
+    updateStats();
+  }
+}
+function runPrediction(sample) {
+  if (!state.net) return;
+  setPlaying(false);
+  if (state.anim && state.anim.type === 'train') finishAnim();
+  const input = state.enc.x(sample);
+  const cache = state.net.forward([input], false);
+  state.traced = sample;
+  state.anim = makeAnim('predict', { cache, sample, target: null });
+  const d = describeOutput(cache.output[0]);
+  let note = `Prediction: <b>${d.text}</b>`;
+  if (state.key === 'movie' || state.key === 'news') {
+    const found = state.enc.vocab.filter((_, i) => input[i]);
+    note += found.length ? ` · keywords found: ${found.join(', ')}` : ` · none of the ${state.enc.vocab.length} keywords appear, so the network has nothing to go on`;
+  }
+  if (!state.trainer.history.length) note += ' · <span class="bad">the model is untrained</span>';
+  state.anim.note = note;
+  $('customMsg').innerHTML = note;
+  renderTable();
+}
+
+function setPhase(html) {
+  if ($('phaseText').innerHTML !== html) $('phaseText').innerHTML = html;
+}
+function describePhase(anim) {
+  const p = anim.phases[anim.index], info = anim.info, net = state.net;
+  const names = { sigmoid: 'Sigmoid σ(z)=1/(1+e⁻ᶻ)', tanh: 'Tanh', relu: 'ReLU max(0,z)', softmax: 'Softmax eᶻⁱ/Σeᶻ', linear: 'Linear', mixed: 'Sigmoid (Topics, Attributes) + Softmax (Emotion)' };
+  const head = anim.type === 'train' ? `Epoch ${info.epoch} · batch ${info.batch}/${info.batches} (${info.size} samples) · ` : '';
+  if (p.kind === 'forward') {
+    const isOut = p.l === net.layers.length - 1;
+    const extra = !isOut && net.batchNorm ? ' → batch norm' : '';
+    const drop = !isOut && anim.type === 'train' && net.dropout ? ` → dropout ${Math.round(net.dropout * 100)}% (✕ = switched off, the rest scaled by 1/(1−p))` : '';
+    const s = state.traced;
+    const sample = !s ? '' : state.key === 'movie' || state.key === 'news' ? `“${escapeHtml(s.text)}”` : state.key === 'digits' ? `digit image` : `[${s.x.join(', ')}]`;
+    return `${head}<b>Forward pass</b>: z = W·a + b${extra} → ${names[isOut ? net.output : net.hidden]}${drop}<br><span class="hint">Traced sample: ${sample}</span>`;
+  }
+  if (p.kind === 'loss') {
+    if (anim.type === 'predict') return anim.note;
+    const lossName = net.output === 'mixed' ? 'Binary + categorical cross-entropy' : net.output === 'linear' ? 'Mean squared error' : net.output === 'softmax' ? 'Categorical cross-entropy' : 'Binary cross-entropy';
+    const t = info.target;
+    const truth = state.enc.task === 'reg' ? `$${(t[0] * state.enc.yStd + state.enc.yMean).toFixed(0)}k` : state.enc.task === 'multilabel' ? labelNames(t) : className(t.length === 1 ? t[0] : t.indexOf(1));
+    return `${head}<b>Loss</b>: ${lossName} = ${info.loss.toFixed(4)} · traced sample: predicted ${describeOutput(info.cache.output[0]).text}, true ${truth}`;
+  }
+  if (p.kind === 'backward') return `${head}<b>Backpropagation</b>: the error δ flows right → left and gives ∂Loss/∂W for every connection.`;
+  return `${head}<b>Adam update</b>: m = 0.9m + 0.1g, v = 0.999v + 0.001g², W ← W − lr·m̂/(√v̂ + ε). Green = weight increased, red = decreased.`;
+}
+
+function updateStats() {
+  const t = state.trainer;
+  if (!t) { $('stats').innerHTML = ''; return; }
+  const last = t.history[t.history.length - 1];
+  const isReg = state.enc.task === 'reg';
+  const metric = m => (!m ? '–' : isReg ? `$${m.metric.toFixed(1)}k` : `${(m.metric * 100).toFixed(1)}%`);
+  const loss = m => (m ? m.loss.toFixed(4) : '–');
+  const items = [
+    ['Epoch', `${t.epoch} / ${t.opts.epochs}`],
+    ['Adam steps', t.net.t],
+    ['Train loss', loss(last && last.train)],
+    ['Val loss', loss(last && last.val)],
+    [isReg ? 'Train MAE' : state.enc.task === 'multilabel' ? 'Train micro-F1' : 'Train accuracy', metric(last && last.train)],
+    [isReg ? 'Val MAE' : state.enc.task === 'multilabel' ? 'Val micro-F1' : 'Val accuracy', metric(last && last.val)]
+  ];
+  if (t.opts.earlyStop) items.push(['Early-stop wait', `${t.wait} / ${t.opts.patience}`]);
+  $('stats').innerHTML = items.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('');
+}
+
+/* ---------- Canvas helpers ---------- */
+function fit(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function text(g, str, x, y, color = MUTED, align = 'center', size = 11, weight = '') {
+  g.fillStyle = color;
+  g.font = `${weight} ${size}px system-ui, sans-serif`;
+  g.textAlign = align;
+  g.textBaseline = 'middle';
+  g.fillText(str, x, y);
+}
+function dot(g, x, y, r, fill) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+}
+
+/* ---------- Network drawing ---------- */
+function nodeLayout(w, h) {
+  const sizes = state.net.sizes, narrow = w < 520;
+  const grid = state.key === 'digits';
+  const gridCell = Math.min(narrow ? 9 : 14, (h - 120) / 8);
+  const left = grid ? gridCell * 4 + 14 : narrow ? 88 : 90;
+  const right = w - (narrow ? 116 : 120);
+  const top = 52, bottom = h - 22;
+  return sizes.map((n, l) => {
+    const x = left + (right - left) * l / (sizes.length - 1);
+    if (l === 0 && grid) {
+      const x0 = x - gridCell * 4, y0 = (top + bottom) / 2 - gridCell * 4;
+      return Array.from({ length: 64 }, (_, i) => ({ x: x0 + (i % 8 + 0.5) * gridCell, y: y0 + (Math.floor(i / 8) + 0.5) * gridCell, r: gridCell / 2, square: true }));
+    }
+    /* leave a little space between the Topics / Attributes / Emotion outputs */
+    const grouped = state.key === 'news' && l === sizes.length - 1;
+    const space = grouped ? 12 : 0;
+    const groupOf = i => (!grouped ? 0 : i < NEWS_GROUPS[0].labels.length ? 0 : i < NEWS_SIGMOIDS ? 1 : 2);
+    const gap = Math.min(66, (bottom - top - 2 * space) / n);
+    const r = Math.max(6, Math.min(16, gap * 0.4));
+    const y0 = (top + bottom) / 2 - (gap * (n - 1) + 2 * space) / 2;
+    return Array.from({ length: n }, (_, i) => ({ x, y: y0 + gap * i + space * groupOf(i), r }));
+  });
+}
+
+function drawNetwork() {
+  const { g, w, h } = fit($('netCanvas'));
+  const net = state.net;
+  if (!net) return;
+  const pos = nodeLayout(w, h);
+  state.pos = pos;
+  const anim = state.anim;
+  const phase = anim ? anim.phases[anim.index] : null;
+  const k = anim ? Math.min(1, anim.time / phase.dur) : 1;
+  const info = anim ? anim.info : state.view;
+  const cache = info && info.cache;
+  const before = anim && anim.type === 'train' ? info.before : null;
+  /* show the pre-update weights until the Adam phase, then blend to the new ones */
+  const weight = (l, idx) => {
+    const now = net.layers[l].W[idx];
+    if (!before) return now;
+    if (phase.kind !== 'update') return before[l].W[idx];
+    return before[l].W[idx] + (now - before[l].W[idx]) * k;
+  };
+
+  net.layers.forEach((L, l) => {
+    let max = 1e-9, maxChange = 1e-12;
+    for (let i = 0; i < L.W.length; i++) {
+      max = Math.max(max, Math.abs(L.W[i]));
+      if (before) maxChange = Math.max(maxChange, Math.abs(L.W[i] - before[l].W[i]));
+    }
+    const dense = L.nIn > 20;
+    for (let j = 0; j < L.nOut; j++) {
+      for (let i = 0; i < L.nIn; i++) {
+        const a = pos[l][i], b = pos[l + 1][j], idx = j * L.nIn + i;
+        const v = weight(l, idx), mag = Math.abs(v) / max;
+        const hovered = state.hover && ((state.hover.l === l && state.hover.i === i) || (state.hover.l === l + 1 && state.hover.i === j));
+        let alpha = hovered ? 0.9 : (0.06 + mag * 0.42) * (dense ? 0.35 : 1);
+        let rgb = v >= 0 ? '37,99,235' : '234,88,12';
+        let width = 0.4 + mag * (dense ? 1 : 2.4);
+        if (phase && phase.kind === 'update') {
+          const change = L.W[idx] - before[l].W[idx];
+          const strength = Math.abs(change) / maxChange;
+          rgb = change >= 0 ? '22,163,74' : '220,38,38';
+          alpha = Math.max(alpha * 0.5, strength * Math.sin(Math.PI * Math.min(1, k)) * (dense ? 0.5 : 0.9));
+        }
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.strokeStyle = `rgba(${rgb},${alpha})`;
+        g.lineWidth = width;
+        g.stroke();
+      }
+    }
+  });
+
+  if (phase && (phase.kind === 'forward' || phase.kind === 'backward')) drawPulses(g, pos, phase, k, info);
+
+  /* which layers already show values at this moment of the animation */
+  const reached = l => {
+    if (!anim) return !!cache;
+    if (phase.kind === 'forward') return l <= phase.l || (l === phase.l + 1 && k > 0.92);
+    return true;
+  };
+  const backReached = l => phase && (phase.kind === 'backward' ? l > phase.l || (l === phase.l && k > 0.92) : false);
+
+  pos.forEach((nodes, l) => {
+    const isOut = l === pos.length - 1;
+    const title = l === 0 ? 'Input' : isOut ? 'Output' : `Hidden ${l}`;
+    const act = l === 0 ? (state.key === 'digits' ? '8×8 pixels' : '') : isOut ? (net.output === 'mixed' ? (w < 520 ? 'mixed' : 'sigmoid + softmax') : net.output) : net.hidden;
+    const cx = nodes[0].square ? (nodes[0].x + nodes[7].x) / 2 : nodes[0].x;
+    text(g, title, cx, 14, INK, 'center', 12, '600');
+    text(g, act + (l > 0 && !isOut && net.batchNorm ? ' + BN' : ''), cx, 30);
+
+    let values = null;
+    /* raw = the activation itself, before dropout rescaling */
+    if (cache && reached(l)) values = l === 0 ? cache.input[0] : cache.layers[l - 1].raw[0];
+    const rawInput = l === 0 && values;
+    let inputMax = 1;
+    if (rawInput) for (const v of values) inputMax = Math.max(inputMax, Math.abs(v));
+    let outMax = 1;
+    if (values && l > 0 && (net.hidden === 'relu' || net.output === 'linear')) for (const v of values) outMax = Math.max(outMax, Math.abs(v));
+
+    nodes.forEach((node, i) => {
+      const v = values ? values[i] : 0;
+      const strength = values ? Math.min(1, Math.abs(v) / (l === 0 ? inputMax : outMax)) : 0;
+      const dropped = l > 0 && !isOut && anim && anim.type === 'train' && values && cache.layers[l - 1].mask && cache.layers[l - 1].mask[0][i] === 0;
+      const fill = v >= 0 ? `rgba(37,99,235,${strength})` : `rgba(234,88,12,${strength})`;
+      const hovered = state.hover && state.hover.l === l && state.hover.i === i;
+      if (node.square) {
+        g.fillStyle = '#f8fafc';
+        g.fillRect(node.x - node.r, node.y - node.r, node.r * 2 - 1, node.r * 2 - 1);
+        g.fillStyle = `rgba(15,23,42,${strength})`;
+        g.fillRect(node.x - node.r, node.y - node.r, node.r * 2 - 1, node.r * 2 - 1);
+        g.strokeStyle = hovered ? BLUE : '#e2e8f0';
+        g.lineWidth = hovered ? 2 : 1;
+        g.strokeRect(node.x - node.r, node.y - node.r, node.r * 2 - 1, node.r * 2 - 1);
+        return;
+      }
+      dot(g, node.x, node.y, node.r, '#fff');
+      if (!dropped) dot(g, node.x, node.y, node.r, fill);
+      g.beginPath();
+      g.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      g.lineWidth = hovered ? 3.5 : 1.8;
+      g.strokeStyle = dropped ? '#cbd5e1' : '#1d4ed8';
+      g.stroke();
+      if (backReached(l) && l > 0) {
+        const d = info.grads[l - 1].nodeDelta[i];
+        g.beginPath();
+        g.arc(node.x, node.y, node.r + 4, 0, Math.PI * 2);
+        g.lineWidth = 2.5;
+        g.strokeStyle = d >= 0 ? 'rgba(220,38,38,.75)' : 'rgba(22,163,74,.75)';
+        g.stroke();
+      }
+      if (dropped) text(g, '✕', node.x, node.y, '#dc2626', 'center', node.r * 1.4, '700');
+      else if (values && node.r >= 11 && l > 0) text(g, Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2), node.x, node.y, strength > 0.55 ? '#fff' : INK, 'center', 9);
+      else if (values && node.r >= 11) text(g, Number.isInteger(v) ? String(v) : v.toFixed(1), node.x, node.y, strength > 0.55 ? '#fff' : INK, 'center', 9);
+
+      if (l === 0 && state.enc.inputLabels.length) text(g, state.enc.inputLabels[i], node.x - node.r - 6, node.y, INK, 'right');
+      if (isOut) {
+        let label = state.enc.classNames[i] || '';
+        if (state.key === 'digits') label = `Digit ${i}`;
+        if (net.output === 'sigmoid') label = `P(${state.enc.classNames[1]})`;
+        if (values) {
+          if (state.enc.task === 'reg') label = `$${(v * state.enc.yStd + state.enc.yMean).toFixed(0)}k`;
+          else label += `: ${(v * 100).toFixed(0)}%`;
+        }
+        const isTarget = info && info.target && anim && anim.type === 'train' && phase.kind !== 'forward' && state.enc.task !== 'reg' &&
+          (info.target.length === 1 ? true : info.target[i] === 1);
+        text(g, label, node.x + node.r + 8, node.y, isTarget ? '#15803d' : INK, 'left', 11, isTarget ? '700' : '');
+        if (isTarget && info.target.length === 1) text(g, `target ${info.target[0]}`, node.x + node.r + 8, node.y + 14, '#15803d', 'left');
+      }
+    });
+  });
+
+  if (state.hover) drawTooltip(g, w, pos, cache);
+}
+
+function drawPulses(g, pos, phase, k, info) {
+  const L = state.net.layers[phase.l];
+  const forward = phase.kind === 'forward';
+  const source = forward ? (phase.l === 0 ? info.cache.input[0] : info.cache.layers[phase.l - 1].out[0]) : null;
+  const list = [];
+  for (let j = 0; j < L.nOut; j++) {
+    for (let i = 0; i < L.nIn; i++) {
+      const idx = j * L.nIn + i;
+      const signal = forward ? source[i] * (info.before ? info.before[phase.l].W[idx] : L.W[idx]) : info.grads[phase.l].W[idx];
+      if (signal) list.push({ i, j, signal });
+    }
+  }
+  list.sort((a, b) => Math.abs(b.signal) - Math.abs(a.signal));
+  const shown = list.slice(0, 90);
+  const max = shown.length ? Math.abs(shown[0].signal) : 1;
+  const t = forward ? k : 1 - k;
+  for (const p of shown) {
+    const a = pos[phase.l][p.i], b = pos[phase.l + 1][p.j];
+    const color = forward ? (p.signal >= 0 ? BLUE : ORANGE) : (p.signal >= 0 ? '#dc2626' : '#16a34a');
+    dot(g, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.6 + 2.6 * Math.sqrt(Math.abs(p.signal) / max), color);
+  }
+}
+
+function drawTooltip(g, w, pos, cache) {
+  const { l, i } = state.hover;
+  const node = pos[l] && pos[l][i];
+  if (!node) return;
+  const lines = [l === 0 ? `Input ${state.enc.inputLabels[i] || '#' + (i + 1)}` : `Layer ${l}, neuron ${i + 1}`];
+  if (cache) lines.push(`value = ${(l === 0 ? cache.input[0] : cache.layers[l - 1].raw[0])[i].toFixed(4)}`);
+  if (l > 0) {
+    const L = state.net.layers[l - 1];
+    if (L.bn) lines.push(`BN γ = ${L.gamma[i].toFixed(3)}, β = ${L.beta[i].toFixed(3)}`);
+    else lines.push(`bias = ${L.b[i].toFixed(3)}`);
+    const incoming = Array.from(L.W.slice(i * L.nIn, (i + 1) * L.nIn));
+    lines.push(`weights ${Math.min(...incoming).toFixed(2)} … ${Math.max(...incoming).toFixed(2)}`);
+  }
+  const bw = 170, bh = lines.length * 15 + 10;
+  const x = Math.min(w - bw - 4, node.x + 18), y = Math.max(4, node.y - bh - 8);
+  g.fillStyle = '#0f172a';
+  g.fillRect(x, y, bw, bh);
+  lines.forEach((s, n) => text(g, s, x + 8, y + 12 + n * 15, '#fff', 'left'));
+}
+
+/* ---------- Charts ---------- */
+function lineChart(canvas, pick, percent) {
+  const { g, w, h } = fit(canvas);
+  const history = state.trainer ? state.trainer.history : [];
+  if (!history.length) { text(g, 'Appears after the first epoch', w / 2, h / 2); return; }
+  const series = [['train', BLUE], ['val', ORANGE]].filter(([k]) => history[0][k]);
+  const all = history.flatMap(e => series.map(([k]) => pick(e[k])));
+  const max = percent ? 1 : Math.max(...all) * 1.05 || 1;
+  const box = { l: 40, r: w - 8, t: 22, b: h - 20 };
+  const X = i => box.l + (history.length === 1 ? 0 : (box.r - box.l) * i / (history.length - 1));
+  const Y = v => box.b - (box.b - box.t) * v / max;
+  for (let n = 0; n <= 4; n++) {
+    const v = max * n / 4;
+    g.strokeStyle = '#f1f5f9';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(box.l, Y(v)); g.lineTo(box.r, Y(v)); g.stroke();
+    text(g, percent ? `${Math.round(v * 100)}%` : v.toFixed(max < 5 ? 2 : 0), box.l - 5, Y(v), MUTED, 'right', 10);
+  }
+  text(g, '1', box.l, h - 9);
+  text(g, `epoch ${history.length}`, box.r, h - 9, MUTED, 'right');
+  series.forEach(([key, color], s) => {
+    g.beginPath();
+    history.forEach((e, i) => (i ? g.lineTo(X(i), Y(pick(e[key]))) : g.moveTo(X(i), Y(pick(e[key])))));
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.stroke();
+    dot(g, X(history.length - 1), Y(pick(history[history.length - 1][key])), 3, color);
+    dot(g, box.l + 8 + s * 70, 9, 4, color);
+    text(g, key === 'val' ? 'validation' : 'train', box.l + 16 + s * 70, 9, INK, 'left');
+  });
+  const best = state.trainer.best.epoch;
+  if (state.trainer.opts.earlyStop && best) {
+    g.setLineDash([4, 4]);
+    g.strokeStyle = '#16a34a';
+    g.beginPath(); g.moveTo(X(best - 1), box.t); g.lineTo(X(best - 1), box.b); g.stroke();
+    g.setLineDash([]);
+    text(g, 'best', X(best - 1), box.t - 4, '#16a34a', 'center', 10);
+  }
+}
+function drawCharts() {
+  lineChart($('lossCanvas'), m => m.loss, false);
+  lineChart($('metricCanvas'), m => m.metric, state.enc && state.enc.task !== 'reg');
+}
+
+/* ---------- Result view: decision map, scatter or confusion matrix ---------- */
+function drawResult() {
+  const { g, w, h } = fit($('resultCanvas'));
+  const title = $('resultTitle');
+  if (!state.net) { title.textContent = 'Result'; return; }
+  const samples = state.samples[state.key];
+  const size = Math.min(w - 50, h - 40);
+  const x0 = (w - size) / 2 + 10, y0 = 6;
+  const valSet = new Set(state.data.val);
+
+  if (state.key === 'news') {
+    title.textContent = 'F1 score per label (all samples)';
+    const truth = samples.map(newsTarget);
+    const guesses = predictBatch(samples.map(state.enc.x)).map(decideLabels);
+    const colors = [BLUE, ORANGE, '#16a34a'];
+    const left = 78, width = w - left - 40;
+    let y = 10, j = 0;
+    NEWS_GROUPS.forEach((group, k) => {
+      for (const name of group.labels) {
+        let tp = 0, wrong = 0;
+        truth.forEach((t, s) => { if (t[j] && guesses[s][j]) tp++; else if (t[j] !== guesses[s][j]) wrong++; });
+        const f1 = tp + wrong ? 2 * tp / (2 * tp + wrong) : null;
+        text(g, name, left - 6, y + 7, INK, 'right');
+        g.fillStyle = '#f1f5f9';
+        g.fillRect(left, y + 1, width, 12);
+        g.fillStyle = colors[k];
+        g.fillRect(left, y + 1, width * (f1 || 0), 12);
+        text(g, f1 === null ? '–' : `${Math.round(f1 * 100)}%`, w - 2, y + 7, INK, 'right');
+        y += 18;
+        j++;
+      }
+      y += 9;
+    });
+    text(g, 'blue = Topics · orange = Attributes · green = Emotion', w / 2, h - 8);
+  } else if (state.key === 'house') {
+    title.textContent = 'Predicted vs actual price';
+    const preds = predictBatch(samples.map(state.enc.x)).map(o => describeOutput(o).value);
+    const all = [...preds, ...samples.map(s => s.y)];
+    const lo = Math.min(...all), hi = Math.max(...all);
+    const P = v => (v - lo) / (hi - lo || 1);
+    g.strokeStyle = '#cbd5e1';
+    g.strokeRect(x0, y0, size, size);
+    g.beginPath(); g.moveTo(x0, y0 + size); g.lineTo(x0 + size, y0); g.stroke();
+    samples.forEach((s, i) => dot(g, x0 + P(s.y) * size, y0 + size - P(preds[i]) * size, 3, valSet.has(s) ? ORANGE : BLUE));
+    text(g, `actual $${lo.toFixed(0)}k → $${hi.toFixed(0)}k`, x0 + size / 2, y0 + size + 14);
+    text(g, 'on the diagonal = perfect · orange = validation', w / 2, y0 + size + 28);
+  } else {
+    title.textContent = 'Confusion matrix (all samples)';
+    const n = state.enc.classNames.length;
+    const counts = Array.from({ length: n }, () => Array(n).fill(0));
+    predictBatch(samples.map(state.enc.x)).forEach((out, i) => counts[samples[i].y][describeOutput(out).value]++);
+    const rowMax = counts.map(r => Math.max(1, r.reduce((a, b) => a + b, 0)));
+    const cell = (size - 14) / n, left = x0 + 14;
+    counts.forEach((row, r) => {
+      text(g, state.enc.classNames[r].slice(0, 3), left - 6, y0 + 16 + (r + 0.5) * cell, INK, 'right');
+      text(g, state.enc.classNames[r].slice(0, 3), left + (r + 0.5) * cell, y0 + 8, INK);
+      row.forEach((count, c) => {
+        const share = count / rowMax[r];
+        g.fillStyle = r === c ? `rgba(37,99,235,${0.06 + share * 0.9})` : `rgba(234,88,12,${share * 0.9})`;
+        g.fillRect(left + c * cell, y0 + 16 + r * cell, cell - 1, cell - 1);
+        if (count) text(g, String(count), left + (c + 0.5) * cell, y0 + 16 + (r + 0.5) * cell, share > 0.55 ? '#fff' : INK, 'center', n > 2 ? 9 : 14);
+      });
+    });
+    text(g, 'rows = true class · columns = predicted', w / 2, y0 + size + 22);
+  }
+}
+
+function refreshPanels() {
+  if ($('keywordHint')) $('keywordHint').textContent = `Keywords the network reads: ${state.enc.vocab.join(', ')}`;
+  renderTable();
+  updateStats();
+  drawResult();
+  drawCharts();
+}
+
+/* ---------- Main loop ---------- */
+let lastFrame = 0;
+function frame(now) {
+  const dt = Math.min(50, now - (lastFrame || now));
+  lastFrame = now;
+  const turbo = $('speed').value === 'turbo';
+  if (state.playing && turbo && state.trainer) {
+    state.anim = null;
+    turboTick(now);
+  } else {
+    if (state.playing && !state.anim) startStep();
+    const anim = state.anim;
+    if (anim) {
+      setPhase(describePhase(anim));
+      /* "Step" and predictions run on their own; training freezes when paused */
+      if (state.playing || anim.single || anim.type === 'predict') anim.time += dt;
+      if (anim.time >= anim.phases[anim.index].dur) {
+        if (anim.index < anim.phases.length - 1) { anim.index++; anim.time = 0; }
+        else finishAnim();
+      }
+    }
+  }
+  drawNetwork();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Events ---------- */
+$('datasetTabs').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (button) selectDataset(button.dataset.key);
+});
+$('prevBtn').addEventListener('click', () => { state.page--; renderTable(); });
+$('nextBtn').addEventListener('click', () => { state.page++; renderTable(); });
+$('tableBody').addEventListener('click', e => {
+  const row = e.target.closest('tr');
+  if (!row) return;
+  const index = Number(row.dataset.i);
+  if (e.target.closest('button')) {
+    state.samples[state.key].splice(index, 1);
+    rebuild('Sample deleted, so the model was reset.');
+  } else {
+    runPrediction(state.samples[state.key][index]);
+  }
+});
+$('predictBtn').addEventListener('click', () => {
+  const { sample, error } = readCustom();
+  if (error) $('customMsg').textContent = error;
+  else runPrediction(sample);
+});
+$('addBtn').addEventListener('click', () => {
+  const { sample, error } = readCustom();
+  if (error) { $('customMsg').textContent = error; return; }
+  if (state.key === 'news' && !sample.topics.length) { $('customMsg').textContent = 'Tick at least one topic before adding.'; return; }
+  state.samples[state.key].push(sample);
+  state.page = Math.floor((state.samples[state.key].length - 1) / 10);
+  rebuild('Sample added, so the model was reset. Press <b>Train</b>.');
+  $('customMsg').textContent = `Added as sample #${state.samples[state.key].length}.`;
+});
+$('exportBtn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv' }));
+  link.download = `${state.key}_data.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+$('restoreBtn').addEventListener('click', () => {
+  state.samples[state.key] = DATASETS[state.key].make();
+  state.page = 0;
+  rebuild('Sample data restored.');
+});
+$('playBtn').addEventListener('click', () => {
+  if (!state.trainer) return;
+  if (state.playing) { setPlaying(false); return; }
+  if (state.trainer.done) rebuild();
+  if (state.anim && state.anim.type !== 'train') state.anim = null;
+  setPlaying(true);
+});
+$('stepBtn').addEventListener('click', () => {
+  if (!state.trainer) return;
+  setPlaying(false);
+  if (state.anim && state.anim.type === 'train') finishAnim();
+  if (state.trainer.done) { setPhase(`<b>Training complete.</b> ${state.trainer.reason} Press Reset weights to start again.`); return; }
+  startStep();
+  state.anim.single = true;
+});
+$('resetBtn').addEventListener('click', () => rebuild('Weights reset.'));
+$('speed').addEventListener('change', () => {
+  const unit = SPEEDS[$('speed').value];
+  if (state.anim && state.anim.type === 'train' && !unit) finishAnim();
+  else if (state.anim && unit) {
+    const old = state.anim;
+    const fresh = makeAnim(old.type, old.info);
+    old.time *= fresh.phases[old.index].dur / old.phases[old.index].dur;
+    old.phases = fresh.phases;
+  }
+});
+/* architecture options rebuild the model; training options apply immediately */
+for (const id of ['hidden', 'hiddenAct', 'outputAct', 'valSplit', 'dropoutOn', 'dropoutRate', 'bnOn']) {
+  $(id).addEventListener('change', () => rebuild('Model settings changed, so the weights were reset.'));
+}
+for (const id of ['epochs', 'batchSize', 'lr', 'esOn', 'patience']) {
+  $(id).addEventListener('change', () => {
+    if (!state.trainer) return;
+    if (state.trainer.done) { rebuild('Training settings changed, so the model was reset.'); return; }
+    state.trainer.opts = trainingOptions();
+    updateStats();
+    drawCharts();
+  });
+}
+$('netCanvas').addEventListener('pointermove', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  state.hover = null;
+  (state.pos || []).forEach((nodes, l) => nodes.forEach((n, i) => {
+    if (Math.hypot(n.x - mx, n.y - my) <= n.r + 2) state.hover = { l, i };
+  }));
+});
+$('netCanvas').addEventListener('pointerleave', () => (state.hover = null));
+window.addEventListener('resize', () => { drawResult(); drawCharts(); });
+
+selectDataset('movie');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
