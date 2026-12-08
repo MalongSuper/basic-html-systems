@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Neural Network</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #fff; color: #1e293b; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 12px 20px; border-bottom: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+h1 { font-size: 1.15rem; color: #1d4ed8; }
+header span { color: #64748b; font-size: .85rem; }
+main { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
+.column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+h2 { font-size: .92rem; margin-bottom: 8px; }
+button, select, input { font: inherit; color: inherit; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 9px; }
+button { cursor: pointer; }
+button:hover { background: #eff6ff; border-color: #93c5fd; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; min-width: 96px; }
+button.primary:hover { background: #1d4ed8; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tabs button { text-align: left; font-size: .82rem; }
+.tabs button.active { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; font-weight: 600; }
+.hint { color: #64748b; font-size: .8rem; margin-top: 6px; }
+.msg { font-size: .8rem; margin-top: 6px; color: #b45309; }
+.store-row { margin-top: 8px; font-size: .82rem; color: #475569; }
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+th, td { border-bottom: 1px solid #f1f5f9; padding: 4px 5px; text-align: left; vertical-align: middle; }
+th { color: #64748b; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f8fafc; }
+tbody tr.traced { background: #fef9c3; }
+td button { padding: 0 6px; border: none; color: #94a3b8; }
+.tag { font-size: .7rem; padding: 1px 6px; border-radius: 9px; background: #dbeafe; color: #1e40af; }
+.tag.val { background: #ffedd5; color: #9a3412; }
+.tag.test { background: #dcfce7; color: #166534; }
+.tag.warm { background: #f1f5f9; color: #64748b; }
+.ok { color: #15803d; } .bad { color: #b91c1c; }
+.num { font-variant-numeric: tabular-nums; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.form-grid label { font-size: .75rem; color: #64748b; display: flex; flex-direction: column; gap: 2px; }
+.form-grid input, .form-grid select { width: 100%; }
+.wide { grid-column: 1 / -1; }
+#drawPad { border: 1px dashed #94a3b8; border-radius: 6px; touch-action: none; cursor: crosshair; width: 140px; height: 140px; }
+summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
+details .row { margin-top: 8px; }
+#resultCanvas { width: 100%; height: 300px; display: block; margin-top: 8px; }
+.scroll { overflow-x: auto; margin-top: 10px; border: 1px solid #f1f5f9; border-radius: 8px; }
+#netCanvas { display: block; width: 100%; height: 540px; }
+#phaseText { min-height: 42px; font-size: .85rem; padding: 8px 10px; background: #f8fafc; border-radius: 6px; margin-top: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.stat { border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 9px; }
+.stat small { display: block; color: #64748b; font-size: .72rem; }
+.stat b { font-size: .98rem; font-variant-numeric: tabular-nums; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.options > label, .toggle { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: #475569; }
+.toggle { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
+.toggle label { display: flex; gap: 6px; align-items: center; color: #1e293b; font-weight: 600; }
+.toggle input[type=number] { width: 70px; padding: 2px 6px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.charts canvas { width: 100%; height: 210px; display: block; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 10px; } }
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Advanced Neural Network: CNN &amp; RNN</h1>
+  <span>Choose a model: a convolutional network reading handwritten digits, or a recurrent network forecasting store sales</span>
+</header>
+<main>
+  <div class="column">
+    <section class="card">
+      <h2>1. Model &amp; dataset</h2>
+      <div class="tabs" id="modeTabs">
+        <button data-mode="cnn">CNN: MNIST digits</button>
+        <button data-mode="rnn">RNN: Store Sales (time series)</button>
+      </div>
+      <label class="row store-row" data-for="rnn">Store
+        <select id="storeSelect"></select>
+      </label>
+      <p class="hint" id="datasetInfo"></p>
+    </section>
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2>Samples</h2><span class="hint" id="sampleCount"></span></div>
+      <table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table>
+      <div class="row" style="margin-top:8px;justify-content:space-between">
+        <button id="prevBtn">← Previous 10</button><span class="hint" id="pageInfo"></span><button id="nextBtn">Next 10 →</button>
+      </div>
+      <div class="row" style="margin-top:6px" data-for="rnn"><button id="lastBtn">Jump to latest days</button></div>
+      <p class="hint" id="tableHint"></p>
+    </section>
+    <section class="card">
+      <h2>Custom data / Try an input</h2>
+      <div id="customForm"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="predictBtn">Predict</button>
+        <button id="addBtn">Add to dataset</button>
+        <button id="removeBtn" data-for="rnn">Remove last day</button>
+      </div>
+      <div class="msg" id="customMsg"></div>
+    </section>
+    <details class="card">
+      <summary>Data tools</summary>
+      <div class="row">
+        <button id="exportBtn">Export CSV</button>
+        <button id="restoreBtn">Restore sample data</button>
+      </div>
+    </details>
+    <section class="card">
+      <h2 id="resultTitle">Result</h2>
+      <div class="row" data-for="rnn">
+        <label class="row hint" style="margin:0">Show <select id="rangeSelect">
+          <option value="60">Last 60 days</option><option value="180" selected>Last 180 days</option><option value="all">All data</option></select></label>
+        <label class="row hint" style="margin:0">Forecast <select id="originSelect">
+          <option value="future">next days (future)</option><option value="backtest">last days (backtest)</option></select></label>
+      </div>
+      <canvas id="resultCanvas"></canvas>
+    </section>
+  </div>
+
+  <div class="column">
+    <section class="card">
+      <div class="row">
+        <button class="primary" id="playBtn">▶ Train</button>
+        <button id="stepBtn">Step 1 batch</button>
+        <button id="resetBtn">Reset weights</button>
+        <label class="row">Speed
+          <select id="speed">
+            <option value="slow">Slow</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Fast</option>
+            <option value="turbo">Turbo (no per-batch animation)</option>
+          </select>
+        </label>
+        <span class="hint" id="archText" style="margin:0 0 0 auto"></span>
+      </div>
+      <div class="scroll"><canvas id="netCanvas"></canvas></div>
+      <div id="phaseText"></div>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section class="card">
+      <h2>2. Training options</h2>
+      <div class="options">
+        <label>Epochs<input type="number" id="epochs" min="1" max="500" value="60"></label>
+        <label>Batch size<input type="number" id="batchSize" min="1" max="256" value="16"></label>
+        <label>Learning rate<input type="number" id="lr" min="0.0001" max="1" step="0.005" value="0.01"></label>
+        <label>Validation split
+          <select id="valSplit"><option value="0">0%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option><option value="0.3">30%</option></select>
+        </label>
+        <label data-for="rnn">Lookback window (days)
+          <select id="window"><option value="7">7</option><option value="14" selected>14</option><option value="21">21</option><option value="28">28</option></select>
+        </label>
+        <label data-for="rnn">Hidden units
+          <select id="hiddenUnits"><option value="4">4</option><option value="8" selected>8</option><option value="12">12</option></select>
+        </label>
+        <label data-for="rnn">RNN activation
+          <select id="rnnAct"><option value="tanh" selected>Tanh</option><option value="relu">ReLU</option><option value="sigmoid">Sigmoid</option></select>
+        </label>
+        <label data-for="cnn">Conv filters (layer1, layer2)
+          <select id="filters"><option value="4,8" selected>4, 8</option><option value="6,12">6, 12</option><option value="8,16">8, 16</option></select>
+        </label>
+        <label data-for="cnn">Conv activation
+          <select id="cnnAct"><option value="relu" selected>ReLU</option><option value="tanh">Tanh</option><option value="sigmoid">Sigmoid</option></select>
+        </label>
+        <label>Optimizer<select disabled><option>Adam</option></select></label>
+        <div class="toggle">
+          <label><input type="checkbox" id="dropoutOn"> Dropout</label>
+          <span>Rate <input type="number" id="dropoutRate" value="0.2" min="0.05" max="0.8" step="0.05"></span>
+        </div>
+        <div class="toggle" data-for="cnn">
+          <label><input type="checkbox" id="bnOn"> Batch normalization</label>
+          <span>On flattened maps before the dense layer</span>
+        </div>
+        <div class="toggle">
+          <label><input type="checkbox" id="esOn"> Early stopping</label>
+          <span>Patience <input type="number" id="patience" value="10" min="1" max="200"></span>
+        </div>
+      </div>
+      <div class="msg" id="optionMsg"></div>
+    </section>
+    <section class="card charts">
+      <div><h2>Loss</h2><canvas id="lossCanvas"></canvas></div>
+      <div><h2 id="metricTitle">Accuracy</h2><canvas id="metricCanvas"></canvas></div>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+/* =================================================================
+   ENGINE: sales series, MNIST digits, RNN, CNN, Adam trainers
+   ================================================================= */
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) {
+  return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+}
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+const ACT = {
+  sigmoid: { f: z => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, z)))), d: a => a * (1 - a) },
+  tanh: { f: z => Math.tanh(z), d: a => 1 - a * a },
+  relu: { f: z => (z > 0 ? z : 0), d: a => (a > 0 ? 1 : 0) }
+};
+function zeros(n) { return new Float64Array(n); }
+function randn(n, rng, s) { return Float64Array.from({ length: n }, () => gauss(rng) * s); }
+function adamState(n) { return { m: zeros(n), v: zeros(n) }; }
+function adamUpdate(p, g, slot, t, lr) {
+  const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+  const c1 = 1 - b1 ** t, c2 = 1 - b2 ** t;
+  const { m, v } = slot;
+  for (let k = 0; k < p.length; k++) {
+    m[k] = b1 * m[k] + (1 - b1) * g[k];
+    v[k] = b2 * v[k] + (1 - b2) * g[k] * g[k];
+    p[k] -= lr * (m[k] / c1) / (Math.sqrt(v[k] / c2) + eps);
+  }
+}
+function clipGrads(grads, maxNorm) {
+  let sum = 0;
+  for (const g of grads) for (let i = 0; i < g.length; i++) sum += g[i] * g[i];
+  const n = Math.sqrt(sum);
+  if (n <= maxNorm || !n) return;
+  const s = maxNorm / n;
+  for (const g of grads) for (let i = 0; i < g.length; i++) g[i] *= s;
+}
+function snapshotParams(obj, keys) {
+  const copy = {};
+  for (const k of keys) copy[k] = obj[k].slice();
+  return copy;
+}
+
+/* ---------- Store sales (synthetic daily time series) ---------- */
+const STORES = [
+  { name: 'Harbour Market', base: 420, trend: 0.07, weekly: [0.82, 0.88, 0.94, 1.00, 1.18, 1.42, 1.22], noise: 16 },
+  { name: 'Hillside Mart', base: 265, trend: 0.03, weekly: [0.90, 0.92, 0.96, 0.98, 1.12, 1.38, 1.24], noise: 12 },
+  { name: 'Station Kiosk', base: 145, trend: -0.015, weekly: [0.72, 0.88, 0.96, 1.02, 1.22, 1.08, 0.58], noise: 9 }
+];
+const HOLIDAYS = new Set(['01-01', '02-14', '07-04', '10-31', '11-24', '12-24', '12-25', '12-31']);
+function pad2(n) { return String(n).padStart(2, '0'); }
+function isoDate(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function md(d) { return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function makeSales(store) {
+  const spec = STORES[store];
+  const rng = makeRng(41 + store * 19);
+  const start = new Date(2024, 0, 1);
+  return Array.from({ length: 730 }, (_, i) => {
+    const d = new Date(start.getTime());
+    d.setDate(start.getDate() + i);
+    const dow = d.getDay();
+    const yearFrac = (i % 365) / 365;
+    const seasonal = 1 + 0.14 * Math.sin(2 * Math.PI * yearFrac - 0.5);
+    const promo = rng() < 0.08;
+    const holiday = HOLIDAYS.has(md(d));
+    const y = spec.base
+      + spec.trend * i
+      + spec.base * (spec.weekly[dow] - 1)
+      + spec.base * (seasonal - 1)
+      + (promo ? spec.base * 0.28 : 0)
+      + (holiday ? spec.base * 0.32 : 0)
+      + gauss(rng) * spec.noise;
+    return { i, date: isoDate(d), dow, promo, holiday, y: Math.max(18, Math.round(y)) };
+  });
+}
+
+function prepareRnn(series, T, valSplit) {
+  if (!series || series.length <= T + 4) return null;
+  const ys = series.map(s => s.y);
+  const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const variance = ys.reduce((a, y) => a + (y - mean) ** 2, 0) / ys.length;
+  const std = Math.sqrt(variance) || 1;
+  const windows = [];
+  for (let t = T; t < series.length; t++) {
+    const x = new Float64Array(T);
+    for (let k = 0; k < T; k++) x[k] = (ys[t - T + k] - mean) / std;
+    windows.push({ t, x, y: (ys[t] - mean) / std, sample: series[t] });
+  }
+  const split = Math.max(0, Math.min(0.45, valSplit || 0));
+  const nVal = windows.length >= 12 ? Math.floor(windows.length * split) : 0;
+  const cut = windows.length - nVal;
+  const train = windows.slice(0, cut);
+  const val = windows.slice(cut);
+  return {
+    T, mean, std, series, windows, train, val,
+    X: train.map(w => w.x), Y: train.map(w => [w.y]),
+    Xv: val.map(w => w.x), Yv: val.map(w => [w.y])
+  };
+}
+
+/* ---------- MNIST-format 28×28 digits ---------- */
+function ellipsePts(cx, cy, rx, ry) {
+  return Array.from({ length: 15 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+}
+const DIGIT_STROKES = [
+  [ellipsePts(.5, .5, .3, .45)],
+  [[[.35, .2], [.55, .05], [.55, .95]]],
+  [[[.22, .22], [.4, .06], [.65, .06], [.78, .25], [.7, .45], [.2, .95], [.8, .95]]],
+  [[[.22, .1], [.6, .05], [.77, .22], [.65, .43], [.4, .5], [.68, .57], [.8, .76], [.62, .94], [.22, .9]]],
+  [[[.65, .95], [.65, .05], [.18, .67], [.85, .67]]],
+  [[[.75, .06], [.28, .06], [.25, .46], [.58, .42], [.78, .62], [.74, .85], [.52, .95], [.22, .88]]],
+  [[[.68, .06], [.4, .22], [.26, .5], [.24, .75], [.42, .94], [.66, .92], [.77, .72], [.64, .54], [.42, .52], [.27, .66]]],
+  [[[.18, .07], [.82, .07], [.45, .95]]],
+  [ellipsePts(.5, .27, .23, .22), ellipsePts(.5, .72, .28, .23)],
+  [[[.74, .34], [.58, .48], [.34, .46], [.23, .27], [.36, .08], [.62, .06], [.76, .2], [.74, .34], [.7, .65], [.55, .95]]]
+];
+function segDist(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len)) : 0;
+  return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+}
+function renderDigit(d, rng) {
+  const sx = 0.75 + rng() * 0.35, sy = 0.85 + rng() * 0.25;
+  const rot = (rng() - 0.5) * 0.35, shear = (rng() - 0.5) * 0.3;
+  const radius = 0.9 + rng() * 0.9;
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const strokes = DIGIT_STROKES[d].map(line => line.map(([x, y]) => {
+    const u = ((x - 0.5) * sx - (y - 0.5) * shear + (rng() - 0.5) * 0.06) * 20;
+    const v = ((y - 0.5) * sy + (rng() - 0.5) * 0.06) * 20;
+    return [14 + u * cos - v * sin, 14 + u * sin + v * cos];
+  }));
+  const grid = new Float64Array(784);
+  for (let r = 0; r < 28; r++) {
+    for (let c = 0; c < 28; c++) {
+      let best = 1e9;
+      for (const line of strokes) {
+        for (let i = 0; i < line.length - 1; i++) best = Math.min(best, segDist(c + 0.5, r + 0.5, line[i], line[i + 1]));
+      }
+      grid[r * 28 + c] = Math.max(0, Math.min(1, radius - best + 0.5));
+    }
+  }
+  return grid;
+}
+function centerDigit28(grid, n) {
+  let x0 = n, y0 = n, x1 = -1, y1 = -1;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (grid[r * n + c] > 0.18) {
+        x0 = Math.min(x0, c); x1 = Math.max(x1, c);
+        y0 = Math.min(y0, r); y1 = Math.max(y1, r);
+      }
+    }
+  }
+  const out = new Float64Array(784);
+  if (x1 < 0) return out;
+  const side = Math.max(x1 - x0 + 1, y1 - y0 + 1, 1);
+  const pad = Math.floor(side * 0.18);
+  const box = side + 2 * pad;
+  const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2;
+  for (let r = 0; r < 28; r++) {
+    for (let c = 0; c < 28; c++) {
+      const x = Math.floor(cx - box / 2 + (c + 0.5) * box / 28);
+      const y = Math.floor(cy - box / 2 + (r + 0.5) * box / 28);
+      if (x >= 0 && x < n && y >= 0 && y < n) out[r * 28 + c] = grid[y * n + x];
+    }
+  }
+  let max = 0;
+  for (let i = 0; i < 784; i++) max = Math.max(max, out[i]);
+  if (max > 0) for (let i = 0; i < 784; i++) out[i] /= max;
+  return out;
+}
+function decodeMnist() {
+  const rng = makeRng(23), list = [];
+  for (let i = 0; i < 50; i++) {
+    for (let d = 0; d < 10; d++) list.push({ y: d, px: renderDigit(d, rng) });
+  }
+  return shuffle(list, makeRng(3));
+}
+function oneHot(y, k) {
+  const t = zeros(k);
+  t[y] = 1;
+  return t;
+}
+function prepareCnn(images, valSplit) {
+  const order = shuffle(images.map((_, i) => i), makeRng(7));
+  const nVal = images.length >= 20 ? Math.floor(images.length * (valSplit || 0)) : 0;
+  const valIdx = order.slice(0, nVal);
+  const trainIdx = order.slice(nVal);
+  const pack = idx => idx.map(i => images[i]);
+  const train = pack(trainIdx), val = pack(valIdx);
+  return {
+    images, train, val,
+    X: train.map(s => s.px), Y: train.map(s => oneHot(s.y, 10)),
+    Xv: val.map(s => s.px), Yv: val.map(s => oneHot(s.y, 10))
+  };
+}
+
+/* ---------- Vanilla RNN (unrolled over T, 1 feature → 1 linear output) ---------- */
+class RNN {
+  constructor({ T, H, act = 'tanh', dropout = 0, seed = 1 }) {
+    Object.assign(this, { T, H, act, dropout });
+    this.rng = makeRng(seed);
+    const sIn = 1 / Math.sqrt(1), sH = 1 / Math.sqrt(H);
+    this.Wxh = randn(H, this.rng, sIn);
+    this.Whh = randn(H * H, this.rng, sH);
+    this.bh = zeros(H);
+    this.Why = randn(H, this.rng, sH);
+    this.by = zeros(1);
+    this.keys = ['Wxh', 'Whh', 'bh', 'Why', 'by'];
+    this.adam = {};
+    for (const k of this.keys) this.adam[k] = adamState(this[k].length);
+    this.t = 0;
+  }
+  paramCount() { return this.keys.reduce((n, k) => n + this[k].length, 0); }
+  snapshot() { return snapshotParams(this, this.keys); }
+  restore(s) { for (const k of this.keys) this[k].set(s[k]); }
+  forward(seqs, training) {
+    const N = seqs.length, T = this.T, H = this.H, f = ACT[this.act].f;
+    const h = Array.from({ length: T }, () => Array.from({ length: N }, () => zeros(H)));
+    const raw = Array.from({ length: T }, () => Array.from({ length: N }, () => zeros(H)));
+    for (let t = 0; t < T; t++) {
+      for (let s = 0; s < N; s++) {
+        const prev = t ? h[t - 1][s] : null;
+        const xt = seqs[s][t];
+        for (let j = 0; j < H; j++) {
+          let z = this.bh[j] + this.Wxh[j] * xt;
+          if (prev) {
+            const row = j * H;
+            for (let i = 0; i < H; i++) z += this.Whh[row + i] * prev[i];
+          }
+          raw[t][s][j] = z;
+          h[t][s][j] = f(z);
+        }
+      }
+    }
+    let mask = null;
+    if (training && this.dropout > 0) {
+      mask = Array.from({ length: N }, () => zeros(H));
+      const keep = 1 - this.dropout;
+      for (let s = 0; s < N; s++) {
+        for (let j = 0; j < H; j++) {
+          mask[s][j] = this.rng() < this.dropout ? 0 : 1 / keep;
+          h[T - 1][s][j] *= mask[s][j];
+        }
+      }
+    }
+    const out = Array.from({ length: N }, () => zeros(1));
+    for (let s = 0; s < N; s++) {
+      let y = this.by[0];
+      for (let j = 0; j < H; j++) y += this.Why[j] * h[T - 1][s][j];
+      out[s][0] = y;
+    }
+    return { seqs, h, raw, mask, output: out };
+  }
+  loss(Y, Tgt) {
+    let sum = 0;
+    for (let s = 0; s < Y.length; s++) sum += (Y[s][0] - Tgt[s][0]) ** 2;
+    return sum / Y.length;
+  }
+  backward(cache, Tgt) {
+    const N = Tgt.length, T = this.T, H = this.H, dAct = ACT[this.act].d;
+    const gWxh = zeros(H), gWhh = zeros(H * H), gbh = zeros(H), gWhy = zeros(H), gby = zeros(1);
+    const scale = 2 / N;
+    const dh = Array.from({ length: N }, () => zeros(H));
+    for (let s = 0; s < N; s++) {
+      const dy = (cache.output[s][0] - Tgt[s][0]) * scale;
+      gby[0] += dy;
+      for (let j = 0; j < H; j++) {
+        gWhy[j] += dy * cache.h[T - 1][s][j];
+        dh[s][j] = dy * this.Why[j];
+        if (cache.mask) dh[s][j] *= cache.mask[s][j];
+      }
+    }
+    const nodeDelta = dh[0].slice();
+    for (let t = T - 1; t >= 0; t--) {
+      for (let s = 0; s < N; s++) {
+        const xt = cache.seqs[s][t];
+        const prev = t ? cache.h[t - 1][s] : null;
+        const dz = zeros(H);
+        for (let j = 0; j < H; j++) dz[j] = dh[s][j] * dAct(ACT[this.act].f(cache.raw[t][s][j]));
+        dh[s].fill(0);
+        for (let j = 0; j < H; j++) {
+          gbh[j] += dz[j];
+          gWxh[j] += dz[j] * xt;
+          if (prev) {
+            const row = j * H;
+            for (let i = 0; i < H; i++) {
+              gWhh[row + i] += dz[j] * prev[i];
+              dh[s][i] += this.Whh[row + i] * dz[j];
+            }
+          }
+        }
+      }
+    }
+    const grads = { Wxh: gWxh, Whh: gWhh, bh: gbh, Why: gWhy, by: gby, nodeDelta };
+    clipGrads([gWxh, gWhh, gbh, gWhy, gby], 5);
+    return grads;
+  }
+  adamStep(grads, lr) {
+    this.t++;
+    for (const k of this.keys) adamUpdate(this[k], grads[k], this.adam[k], this.t, lr);
+  }
+  predictSeq(x) {
+    return this.forward([x], false).output[0][0];
+  }
+}
+
+/* ---------- CNN: 28×28 → Conv → Pool → Conv → Pool → Dense(10) ---------- */
+function convOutSize(h, k, pad, stride) { return Math.floor((h + 2 * pad - k) / stride) + 1; }
+
+class CNN {
+  constructor({ f1 = 4, f2 = 8, k = 3, act = 'relu', batchNorm = false, dropout = 0, seed = 1 }) {
+    Object.assign(this, { f1, f2, k, act, batchNorm, dropout, pad: 1, stride: 1 });
+    this.rng = makeRng(seed);
+    const s1 = Math.sqrt(2 / (1 * k * k)), s2 = Math.sqrt(2 / (f1 * k * k));
+    this.W1 = randn(f1 * 1 * k * k, this.rng, s1);
+    this.b1 = zeros(f1);
+    this.W2 = randn(f2 * f1 * k * k, this.rng, s2);
+    this.b2 = zeros(f2);
+    this.flat = 7 * 7 * f2;
+    const sD = Math.sqrt(2 / this.flat);
+    this.Wd = randn(10 * this.flat, this.rng, sD);
+    this.bd = zeros(10);
+    this.keys = ['W1', 'b1', 'W2', 'b2', 'Wd', 'bd'];
+    if (batchNorm) {
+      this.gamma = new Float64Array(this.flat).fill(1);
+      this.beta = zeros(this.flat);
+      this.runMean = zeros(this.flat);
+      this.runVar = new Float64Array(this.flat).fill(1);
+      this.keys.push('gamma', 'beta');
+    }
+    this.adam = {};
+    for (const key of this.keys) this.adam[key] = adamState(this[key].length);
+    this.t = 0;
+  }
+  paramCount() {
+    return this.keys.reduce((n, k) => n + this[k].length, 0) + (this.batchNorm ? 0 : 0);
+  }
+  snapshot() {
+    const s = snapshotParams(this, this.keys);
+    if (this.batchNorm) {
+      s.runMean = this.runMean.slice();
+      s.runVar = this.runVar.slice();
+    }
+    return s;
+  }
+  restore(s) {
+    for (const k of this.keys) this[k].set(s[k]);
+    if (this.batchNorm && s.runMean) {
+      this.runMean.set(s.runMean);
+      this.runVar.set(s.runVar);
+    }
+  }
+  conv2d(src, N, Cin, Hin, Win, W, b, F) {
+    const k = this.k, pad = this.pad, stride = this.stride;
+    const Hout = convOutSize(Hin, k, pad, stride), Wout = convOutSize(Win, k, pad, stride);
+    const out = zeros(N * F * Hout * Wout);
+    const at = (n, c, y, x) => {
+      const yy = y - pad, xx = x - pad;
+      if (yy < 0 || xx < 0 || yy >= Hin || xx >= Win) return 0;
+      return src[((n * Cin + c) * Hin + yy) * Win + xx];
+    };
+    for (let n = 0; n < N; n++) {
+      for (let f = 0; f < F; f++) {
+        for (let y = 0; y < Hout; y++) {
+          for (let x = 0; x < Wout; x++) {
+            let sum = b[f];
+            const oy = y * stride, ox = x * stride;
+            for (let c = 0; c < Cin; c++) {
+              const wOff = ((f * Cin + c) * k) * k;
+              for (let ky = 0; ky < k; ky++) {
+                for (let kx = 0; kx < k; kx++) sum += W[wOff + ky * k + kx] * at(n, c, oy + ky, ox + kx);
+              }
+            }
+            out[((n * F + f) * Hout + y) * Wout + x] = sum;
+          }
+        }
+      }
+    }
+    return { out, Hout, Wout };
+  }
+  convBwd(dOut, src, N, Cin, Hin, Win, W, F, Hout, Wout) {
+    const k = this.k, pad = this.pad, stride = this.stride;
+    const dW = zeros(F * Cin * k * k), db = zeros(F), dSrc = zeros(N * Cin * Hin * Win);
+    const readSrc = (n, c, y, x) => {
+      const yy = y - pad, xx = x - pad;
+      if (yy < 0 || xx < 0 || yy >= Hin || xx >= Win) return 0;
+      return src[((n * Cin + c) * Hin + yy) * Win + xx];
+    };
+    const addSrc = (n, c, y, x, v) => {
+      const yy = y - pad, xx = x - pad;
+      if (yy < 0 || xx < 0 || yy >= Hin || xx >= Win) return;
+      dSrc[((n * Cin + c) * Hin + yy) * Win + xx] += v;
+    };
+    for (let n = 0; n < N; n++) {
+      for (let f = 0; f < F; f++) {
+        for (let y = 0; y < Hout; y++) {
+          for (let x = 0; x < Wout; x++) {
+            const g = dOut[((n * F + f) * Hout + y) * Wout + x];
+            if (!g) continue;
+            db[f] += g;
+            const oy = y * stride, ox = x * stride;
+            for (let c = 0; c < Cin; c++) {
+              const wOff = ((f * Cin + c) * k) * k;
+              for (let ky = 0; ky < k; ky++) {
+                for (let kx = 0; kx < k; kx++) {
+                  dW[wOff + ky * k + kx] += g * readSrc(n, c, oy + ky, ox + kx);
+                  addSrc(n, c, oy + ky, ox + kx, g * W[wOff + ky * k + kx]);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return { dW, db, dSrc };
+  }
+  pool2(src, N, C, H, W) {
+    const Ho = H >> 1, Wo = W >> 1;
+    const out = zeros(N * C * Ho * Wo);
+    const idx = new Int32Array(N * C * Ho * Wo);
+    for (let n = 0; n < N; n++) {
+      for (let c = 0; c < C; c++) {
+        for (let y = 0; y < Ho; y++) {
+          for (let x = 0; x < Wo; x++) {
+            let best = -1e9, bi = 0;
+            for (let ky = 0; ky < 2; ky++) {
+              for (let kx = 0; kx < 2; kx++) {
+                const i = ((n * C + c) * H + y * 2 + ky) * W + (x * 2 + kx);
+                if (src[i] > best) { best = src[i]; bi = i; }
+              }
+            }
+            const o = ((n * C + c) * Ho + y) * Wo + x;
+            out[o] = best;
+            idx[o] = bi;
+          }
+        }
+      }
+    }
+    return { out, idx, H: Ho, W: Wo };
+  }
+  poolBwd(dOut, idx, size) {
+    const d = zeros(size);
+    for (let i = 0; i < dOut.length; i++) d[idx[i]] += dOut[i];
+    return d;
+  }
+  applyAct(z) {
+    const f = ACT[this.act].f;
+    const a = zeros(z.length);
+    for (let i = 0; i < z.length; i++) a[i] = f(z[i]);
+    return a;
+  }
+  softmaxRows(logits, N, C) {
+    const out = zeros(N * C);
+    for (let n = 0; n < N; n++) {
+      let max = -1e9;
+      for (let c = 0; c < C; c++) max = Math.max(max, logits[n * C + c]);
+      let sum = 0;
+      for (let c = 0; c < C; c++) { const e = Math.exp(logits[n * C + c] - max); out[n * C + c] = e; sum += e; }
+      for (let c = 0; c < C; c++) out[n * C + c] /= sum;
+    }
+    return out;
+  }
+  imagesToNCHW(images) {
+    const N = images.length, buf = zeros(N * 784);
+    for (let n = 0; n < N; n++) buf.set(images[n], n * 784);
+    return buf;
+  }
+  forward(images, training) {
+    const N = images.length;
+    const x = this.imagesToNCHW(images);
+    const c1 = this.conv2d(x, N, 1, 28, 28, this.W1, this.b1, this.f1);
+    const a1 = this.applyAct(c1.out);
+    const p1 = this.pool2(a1, N, this.f1, 28, 28);
+    const c2 = this.conv2d(p1.out, N, this.f1, 14, 14, this.W2, this.b2, this.f2);
+    const a2 = this.applyAct(c2.out);
+    const p2 = this.pool2(a2, N, this.f2, 14, 14);
+    const flat = p2.out;
+    let pre = flat, xhat = null, std = null, usedBatch = false;
+    if (this.batchNorm) {
+      xhat = zeros(N * this.flat);
+      std = zeros(this.flat);
+      pre = zeros(N * this.flat);
+      usedBatch = training && N > 1;
+      for (let j = 0; j < this.flat; j++) {
+        let mean = this.runMean[j], variance = this.runVar[j];
+        if (usedBatch) {
+          mean = 0; variance = 0;
+          for (let n = 0; n < N; n++) mean += flat[n * this.flat + j] / N;
+          for (let n = 0; n < N; n++) variance += (flat[n * this.flat + j] - mean) ** 2 / N;
+          this.runMean[j] = 0.9 * this.runMean[j] + 0.1 * mean;
+          this.runVar[j] = 0.9 * this.runVar[j] + 0.1 * variance;
+        }
+        std[j] = Math.sqrt(variance + 1e-5);
+        for (let n = 0; n < N; n++) {
+          xhat[n * this.flat + j] = (flat[n * this.flat + j] - mean) / std[j];
+          pre[n * this.flat + j] = this.gamma[j] * xhat[n * this.flat + j] + this.beta[j];
+        }
+      }
+    }
+    let dropped = pre, mask = null;
+    if (training && this.dropout > 0) {
+      mask = zeros(N * this.flat);
+      const keep = 1 - this.dropout;
+      dropped = zeros(N * this.flat);
+      for (let i = 0; i < dropped.length; i++) {
+        mask[i] = this.rng() < this.dropout ? 0 : 1 / keep;
+        dropped[i] = pre[i] * mask[i];
+      }
+    }
+    const logits = zeros(N * 10);
+    for (let n = 0; n < N; n++) {
+      for (let j = 0; j < 10; j++) {
+        let s = this.bd[j];
+        const wOff = j * this.flat, xOff = n * this.flat;
+        for (let i = 0; i < this.flat; i++) s += this.Wd[wOff + i] * dropped[xOff + i];
+        logits[n * 10 + j] = s;
+      }
+    }
+    const prob = this.softmaxRows(logits, N, 10);
+    const output = Array.from({ length: N }, (_, n) => Float64Array.from(prob.subarray(n * 10, n * 10 + 10)));
+    return { x, c1, a1, p1, c2, a2, p2, flat, pre, xhat, std, usedBatch, mask, dropped, logits, prob, output, N };
+  }
+  loss(Y, Tgt) {
+    let sum = 0;
+    for (let s = 0; s < Y.length; s++) {
+      for (let j = 0; j < 10; j++) sum -= Tgt[s][j] * Math.log(Math.min(1 - 1e-12, Math.max(1e-12, Y[s][j])));
+    }
+    return sum / Y.length;
+  }
+  backward(cache, Tgt) {
+    const N = cache.N, F = this.flat;
+    const dLogits = zeros(N * 10);
+    for (let n = 0; n < N; n++) {
+      for (let j = 0; j < 10; j++) dLogits[n * 10 + j] = (cache.output[n][j] - Tgt[n][j]) / N;
+    }
+    const gWd = zeros(10 * F), gbd = zeros(10), dDrop = zeros(N * F);
+    for (let n = 0; n < N; n++) {
+      for (let j = 0; j < 10; j++) {
+        const g = dLogits[n * 10 + j];
+        gbd[j] += g;
+        const wOff = j * F, xOff = n * F;
+        for (let i = 0; i < F; i++) {
+          gWd[wOff + i] += g * cache.dropped[xOff + i];
+          dDrop[xOff + i] += g * this.Wd[wOff + i];
+        }
+      }
+    }
+    if (cache.mask) for (let i = 0; i < dDrop.length; i++) dDrop[i] *= cache.mask[i];
+    let dPre = dDrop;
+    const grads = { Wd: gWd, bd: gbd, nodeDelta: Float64Array.from(dLogits.subarray(0, 10)) };
+    if (this.batchNorm) {
+      grads.gamma = zeros(F);
+      grads.beta = zeros(F);
+      const dFlat = zeros(N * F);
+      for (let j = 0; j < F; j++) {
+        let sumD = 0, sumDX = 0;
+        for (let n = 0; n < N; n++) {
+          grads.gamma[j] += dPre[n * F + j] * cache.xhat[n * F + j];
+          grads.beta[j] += dPre[n * F + j];
+          sumD += dPre[n * F + j] * this.gamma[j];
+          sumDX += dPre[n * F + j] * this.gamma[j] * cache.xhat[n * F + j];
+        }
+        for (let n = 0; n < N; n++) {
+          const d = dPre[n * F + j] * this.gamma[j];
+          dFlat[n * F + j] = cache.usedBatch ? (d - sumD / N - cache.xhat[n * F + j] * sumDX / N) / cache.std[j] : d / cache.std[j];
+        }
+      }
+      dPre = dFlat;
+    }
+    const dP2 = dPre;
+    const dA2 = this.poolBwd(dP2, cache.p2.idx, cache.a2.length);
+    const dZ2 = zeros(dA2.length);
+    const dAct = ACT[this.act].d;
+    for (let i = 0; i < dA2.length; i++) dZ2[i] = dA2[i] * dAct(cache.a2[i]);
+    const b2 = this.convBwd(dZ2, cache.p1.out, N, this.f1, 14, 14, this.W2, this.f2, 14, 14);
+    grads.W2 = b2.dW; grads.b2 = b2.db;
+    const dA1 = this.poolBwd(b2.dSrc, cache.p1.idx, cache.a1.length);
+    const dZ1 = zeros(dA1.length);
+    for (let i = 0; i < dA1.length; i++) dZ1[i] = dA1[i] * dAct(cache.a1[i]);
+    const b1 = this.convBwd(dZ1, cache.x, N, 1, 28, 28, this.W1, this.f1, 28, 28);
+    grads.W1 = b1.dW; grads.b1 = b1.db;
+    return grads;
+  }
+  adamStep(grads, lr) {
+    this.t++;
+    for (const k of this.keys) adamUpdate(this[k], grads[k], this.adam[k], this.t, lr);
+  }
+}
+
+/* ---------- Shared mini-batch trainer ---------- */
+class SeqTrainer {
+  constructor(model, prep, opts, kind) {
+    Object.assign(this, { model, prep, opts, kind });
+    this.rng = makeRng(99);
+    this.epoch = 0;
+    this.history = [];
+    this.queue = [];
+    this.best = { loss: Infinity, epoch: 0, weights: null };
+    this.wait = 0;
+    this.done = false;
+    this.reason = '';
+  }
+  newEpoch() {
+    const n = this.prep.X.length;
+    const order = shuffle([...Array(n).keys()], this.rng);
+    const size = Math.max(this.model.batchNorm ? 2 : 1, Math.min(this.opts.batchSize, n));
+    this.queue = [];
+    for (let i = 0; i < order.length; i += size) this.queue.push(order.slice(i, i + size));
+    if (this.model.batchNorm && this.queue.length > 1 && this.queue[this.queue.length - 1].length === 1) {
+      this.queue[this.queue.length - 2].push(...this.queue.pop());
+    }
+    this.batchCount = this.queue.length;
+  }
+  evaluate(X, Y) {
+    if (!X.length) return null;
+    const cache = this.model.forward(X, false);
+    let metric = 0;
+    if (this.kind === 'rnn') {
+      for (let s = 0; s < X.length; s++) metric += Math.abs(cache.output[s][0] - Y[s][0]) * this.prep.std;
+      metric /= X.length;
+    } else {
+      for (let s = 0; s < X.length; s++) {
+        const y = cache.output[s];
+        metric += y.indexOf(Math.max(...y)) === Y[s].indexOf(1) ? 1 : 0;
+      }
+      metric /= X.length;
+    }
+    return { loss: this.model.loss(cache.output, Y), metric };
+  }
+  step(trace) {
+    if (this.done) return null;
+    if (!this.queue.length) this.newEpoch();
+    const batch = this.queue.shift();
+    const X = batch.map(i => this.prep.X[i]), Y = batch.map(i => this.prep.Y[i]);
+    const before = trace ? this.model.snapshot() : null;
+    const cache = this.model.forward(X, true);
+    const loss = this.model.loss(cache.output, Y);
+    const grads = this.model.backward(cache, Y);
+    this.model.adamStep(grads, this.opts.lr);
+    const sampleIndex = batch[0];
+    const info = {
+      loss, size: batch.length, sampleIndex, target: Y[0], cache, grads, before,
+      batch: this.batchCount - this.queue.length, batches: this.batchCount, epoch: this.epoch + 1, epochDone: false
+    };
+    if (this.kind === 'rnn') info.sample = this.prep.train[sampleIndex].sample;
+    else info.sample = this.prep.train[sampleIndex];
+    if (!this.queue.length) { this.endEpoch(); info.epochDone = true; }
+    return info;
+  }
+  endEpoch() {
+    this.epoch++;
+    const train = this.evaluate(this.prep.X, this.prep.Y);
+    const val = this.evaluate(this.prep.Xv, this.prep.Yv);
+    this.history.push({ train, val });
+    const { earlyStop, patience, epochs } = this.opts;
+    if (earlyStop) {
+      const monitored = (val || train).loss;
+      if (monitored < this.best.loss - 1e-4) {
+        this.best = { loss: monitored, epoch: this.epoch, weights: this.model.snapshot() };
+        this.wait = 0;
+      } else this.wait++;
+    }
+    const stopped = earlyStop && this.wait >= patience;
+    if (stopped || this.epoch >= epochs) {
+      this.done = true;
+      if (earlyStop && this.best.weights) this.model.restore(this.best.weights);
+      this.reason = stopped
+        ? `Early stopping at epoch ${this.epoch}: no improvement for ${patience} epochs. Restored weights from epoch ${this.best.epoch}.`
+        : `Finished ${this.epoch} epochs.` + (earlyStop ? ` Restored best weights (epoch ${this.best.epoch}).` : '');
+    }
+  }
+}
+function makeRnnTrainer(model, prep, opts) { return new SeqTrainer(model, prep, opts, 'rnn'); }
+function makeCnnTrainer(model, prep, opts) { return new SeqTrainer(model, prep, opts, 'cnn'); }
+
+function rnnRoll(model, window, steps) {
+  const w = Array.from(window);
+  const out = [];
+  for (let i = 0; i < steps; i++) {
+    const y = model.predictSeq(w);
+    out.push(y);
+    w.shift();
+    w.push(y);
+  }
+  return out;
+}
+function rnnOneStepSeries(model, prep) {
+  const { series, T, mean, std } = prep;
+  const preds = new Array(series.length).fill(null);
+  for (let t = T; t < series.length; t++) {
+    const x = new Float64Array(T);
+    for (let k = 0; k < T; k++) x[k] = (series[t - T + k].y - mean) / std;
+    preds[t] = model.predictSeq(x) * std + mean;
+  }
+  return preds;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { makeSales, prepareRnn, decodeMnist, prepareCnn, RNN, CNN, makeRnnTrainer, makeCnnTrainer, STORES };
+}
+
+</script>
+<script>
+/* =================================================================
+   INTERFACE: dataset panels, training loop, canvas animation, charts
+   ================================================================= */
+const $ = id => document.getElementById(id);
+const BLUE = '#2563eb', ORANGE = '#ea580c', GREEN = '#16a34a', RED = '#dc2626', INK = '#1e293b', MUTED = '#64748b';
+const SPEEDS = { slow: 950, normal: 380, fast: 110 };
+const DEFAULTS = { rnn: { epochs: 60, batchSize: 16, lr: 0.01 }, cnn: { epochs: 15, batchSize: 16, lr: 0.01 } };
+const INFO = {
+  rnn: 'Forecast daily store sales. The network reads the last N days one day at a time, carrying a hidden state forward, and predicts the next day. Predictions can be fed back in to forecast several days ahead. The data is synthetic: trend, weekly pattern, yearly season, promotions, holidays and noise.',
+  cnn: 'Recognise handwritten digits 0–9 from 28×28 pixels. 500 MNIST-format images (50 per digit) are built into the page. Draw your own digit to test the network or add it to the dataset.'
+};
+const state = {
+  mode: 'cnn', store: 0, sales: [null, null, null], images: null, page: 0, model: null, trainer: null, prep: null,
+  playing: false, anim: null, view: null, viewRef: null, traced: null, hits: [], pointer: null, turboShown: 0
+};
+
+const clampNum = (id, lo, hi, fallback) => {
+  const v = parseFloat($(id).value);
+  return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+};
+function trainingOptions() {
+  return {
+    epochs: Math.round(clampNum('epochs', 1, 500, 60)), batchSize: Math.round(clampNum('batchSize', 1, 256, 16)),
+    lr: clampNum('lr', 0.0001, 1, 0.01), earlyStop: $('esOn').checked, patience: Math.round(clampNum('patience', 1, 200, 10))
+  };
+}
+const getSales = () => state.sales[state.store] || (state.sales[state.store] = makeSales(state.store));
+
+function syncModeUI() {
+  document.querySelectorAll('[data-for]').forEach(el => {
+    el.style.display = el.getAttribute('data-for') === state.mode ? '' : 'none';
+  });
+  [...$('modeTabs').children].forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+}
+
+function rebuild(message) {
+  setPlaying(false);
+  state.anim = null; state.view = null; state.viewRef = null; state.traced = null;
+  state.model = state.trainer = state.prep = null;
+  const rate = $('dropoutOn').checked ? clampNum('dropoutRate', 0.05, 0.8, 0.2) : 0;
+  if (state.mode === 'rnn') {
+    const T = +$('window').value, H = +$('hiddenUnits').value;
+    state.prep = prepareRnn(getSales(), T, parseFloat($('valSplit').value));
+    if (state.prep) {
+      state.model = new RNN({ T, H, act: $('rnnAct').value, dropout: rate, seed: 5 });
+      state.trainer = makeRnnTrainer(state.model, state.prep, trainingOptions());
+      $('archText').textContent = `${T}×1 → RNN(${H}, ${$('rnnAct').value}) → Dense(1) · ${state.model.paramCount()} parameters`;
+    }
+    $('metricTitle').textContent = 'Mean absolute error ($ per day)';
+    $('optionMsg').textContent = 'Regression: the output is Linear (one unbounded number) and the loss is MSE. Dropout acts on the last hidden state. Gradients are clipped at norm 5, which keeps recurrent training stable.';
+    $('tableHint').textContent = 'Click a day to run that lookback window through the network. Warm-up days (before the window is full) cannot be predicted.';
+  } else {
+    if (!state.images) state.images = decodeMnist();
+    const [f1, f2] = $('filters').value.split(',').map(Number);
+    state.prep = prepareCnn(state.images, parseFloat($('valSplit').value));
+    state.model = new CNN({ f1, f2, act: $('cnnAct').value, batchNorm: $('bnOn').checked, dropout: rate, seed: 5 });
+    state.trainer = makeCnnTrainer(state.model, state.prep, trainingOptions());
+    $('archText').textContent = `28×28 → Conv(${f1}) → Pool → Conv(${f2}) → Pool → Dense(10) · ${state.model.paramCount()} parameters`;
+    $('metricTitle').textContent = 'Accuracy';
+    $('optionMsg').textContent = 'Classification: two 3×3 convolutions (pad 1) each followed by 2×2 max-pool, then a dense Softmax. Loss is categorical cross-entropy.';
+    $('tableHint').textContent = 'Click a row to send that digit through the convolutional network.';
+  }
+  buildCustomForm();
+  syncModeUI();
+  if (!state.model) setPhase('<b>Not enough data.</b> Add more samples first.');
+  else setPhase(message || 'Ready. Press <b>Train</b> to watch it learn, or <b>Step 1 batch</b> to go through one update at a time.');
+  refreshPanels();
+}
+
+function selectMode(mode) {
+  state.mode = mode;
+  state.page = 0;
+  const def = DEFAULTS[mode];
+  for (const id in def) $(id).value = def[id];
+  $('customMsg').textContent = '';
+  $('datasetInfo').textContent = INFO[mode];
+  rebuild();
+}
+
+/* ---------- Dataset table ---------- */
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function thumbnail(px, size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 28;
+  const g = c.getContext('2d');
+  const img = g.createImageData(28, 28);
+  for (let i = 0; i < 784; i++) {
+    const v = 255 - Math.round(px[i] * 255);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return `<img src="${c.toDataURL()}" width="${size}" height="${size}" style="image-rendering:pixelated;background:#fff;border:1px solid #e2e8f0" alt="digit">`;
+}
+function money(v) { return `$${Math.round(v)}`; }
+function setTag(s) {
+  if (state.mode === 'rnn') {
+    const T = state.prep.T;
+    if (s.i < T) return '<span class="tag warm">warm-up</span>';
+    const valSet = new Set(state.prep.val.map(w => w.sample));
+    return valSet.has(s) ? '<span class="tag val">val</span>' : '<span class="tag">train</span>';
+  }
+  const valSet = new Set(state.prep.val);
+  return valSet.has(s) ? '<span class="tag val">val</span>' : '<span class="tag">train</span>';
+}
+
+function renderTable() {
+  if (!state.prep) return;
+  if (state.mode === 'rnn') {
+    const series = getSales();
+    const pages = Math.max(1, Math.ceil(series.length / 10));
+    state.page = Math.max(0, Math.min(state.page, pages - 1));
+    const start = state.page * 10;
+    const rows = series.slice(start, start + 10);
+    $('tableHead').innerHTML = '<tr><th>#</th><th>Date</th><th>Day</th><th>Sales</th><th>Flags</th><th>Predicted</th><th>Set</th></tr>';
+    const preds = state.model && state.trainer && state.trainer.history.length ? rnnOneStepSeries(state.model, state.prep) : null;
+    $('tableBody').innerHTML = rows.map((s, i) => {
+      const pred = preds && preds[s.i] != null ? preds[s.i] : null;
+      const err = pred != null ? Math.abs(pred - s.y) : null;
+      const predCell = pred == null ? '–' : `<span class="${err < state.prep.std * 0.35 ? 'ok' : 'bad'}">${money(pred)}</span>`;
+      const flags = [s.promo ? 'promo' : '', s.holiday ? 'holiday' : ''].filter(Boolean).join(', ') || '–';
+      return `<tr data-i="${start + i}" class="${state.traced === s ? 'traced' : ''}"><td>${s.i + 1}</td><td>${s.date}</td><td>${DOW[s.dow]}</td><td class="num">${money(s.y)}</td><td>${flags}</td><td>${predCell}</td><td>${setTag(s)}</td></tr>`;
+    }).join('');
+    $('sampleCount').textContent = `${series.length} days · ${state.prep.train.length} train / ${state.prep.val.length} validation windows`;
+    $('pageInfo').textContent = `Page ${state.page + 1} of ${pages}`;
+    $('prevBtn').disabled = state.page === 0;
+    $('nextBtn').disabled = state.page >= pages - 1;
+    return;
+  }
+  const samples = state.images;
+  const pages = Math.max(1, Math.ceil(samples.length / 10));
+  state.page = Math.max(0, Math.min(state.page, pages - 1));
+  const start = state.page * 10;
+  const rows = samples.slice(start, start + 10);
+  $('tableHead').innerHTML = '<tr><th>#</th><th>Image</th><th>Label</th><th>Predicted</th><th>Set</th><th></th></tr>';
+  const outs = state.model ? state.model.forward(rows.map(s => s.px), false).output : [];
+  $('tableBody').innerHTML = rows.map((s, i) => {
+    let pred = '–';
+    if (outs.length) {
+      const y = outs[i], cls = y.indexOf(Math.max(...y));
+      pred = `<span class="${cls === s.y ? 'ok' : 'bad'}">${cls} (${(y[cls] * 100).toFixed(0)}%)</span>`;
+    }
+    return `<tr data-i="${start + i}" class="${state.traced === s ? 'traced' : ''}"><td>${start + i + 1}</td><td>${thumbnail(s.px, 28)}</td><td>${s.y}</td><td>${pred}</td><td>${setTag(s)}</td><td><button title="Delete">✕</button></td></tr>`;
+  }).join('');
+  $('sampleCount').textContent = `${samples.length} total · ${state.prep.train.length} train / ${state.prep.val.length} validation`;
+  $('pageInfo').textContent = `Page ${state.page + 1} of ${pages}`;
+  $('prevBtn').disabled = state.page === 0;
+  $('nextBtn').disabled = state.page >= pages - 1;
+}
+
+/* ---------- Custom input ---------- */
+let pad = null;
+function buildCustomForm() {
+  const form = $('customForm');
+  pad = null;
+  if (state.mode === 'rnn') {
+    const last = getSales()[getSales().length - 1];
+    form.innerHTML = `<div class="form-grid">
+      <label>Next day sales ($)<input type="number" id="cSales" value="${last.y}" step="1"></label>
+      <label>Promotion<select id="cPromo"><option value="0">No</option><option value="1">Yes</option></select></label>
+      <label class="wide hint" style="margin:0">Predict uses the latest ${state.prep ? state.prep.T : 14} days as the lookback window. Add appends a new day after ${last.date}.</label>
+    </div>`;
+  } else {
+    form.innerHTML = `<div class="row" style="align-items:flex-start"><canvas id="drawPad" width="140" height="140"></canvas>
+      <div class="column" style="gap:8px"><button id="clearPad" type="button">Clear drawing</button>
+      <label class="hint">True label (for adding) <select id="cLabel">${[...Array(10).keys()].map(d => `<option>${d}</option>`).join('')}</select></label>
+      <span class="hint">Draw one digit,<br>then press Predict.</span></div></div>`;
+    setupPad();
+  }
+}
+function setupPad() {
+  const c = $('drawPad'), g = c.getContext('2d');
+  g.lineWidth = 12;
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#0f172a';
+  pad = { canvas: c, used: false };
+  let last = null;
+  const pos = e => {
+    const r = c.getBoundingClientRect();
+    return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height];
+  };
+  const line = (a, b) => { g.beginPath(); g.moveTo(...a); g.lineTo(b[0] + 0.01, b[1]); g.stroke(); pad.used = true; };
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); last = pos(e); line(last, last); });
+  c.addEventListener('pointermove', e => { if (last) { const p = pos(e); line(last, p); last = p; } });
+  c.addEventListener('pointerup', () => (last = null));
+  c.addEventListener('pointercancel', () => (last = null));
+  $('clearPad').addEventListener('click', () => { g.clearRect(0, 0, c.width, c.height); pad.used = false; });
+}
+function readCustom() {
+  if (state.mode === 'rnn') {
+    const y = parseFloat($('cSales').value);
+    if (!Number.isFinite(y)) return { error: 'Enter a sales figure.' };
+    const series = getSales();
+    const last = series[series.length - 1];
+    const d = new Date(last.date + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    return { sample: { i: last.i + 1, date: isoDate(d), dow: d.getDay(), promo: $('cPromo').value === '1', holiday: HOLIDAYS.has(md(d)), y: Math.round(y) } };
+  }
+  if (!pad || !pad.used) return { error: 'Draw a digit first.' };
+  const small = document.createElement('canvas');
+  small.width = small.height = 28;
+  const g = small.getContext('2d', { willReadFrequently: true });
+  g.drawImage(pad.canvas, 0, 0, 28, 28);
+  const rgba = g.getImageData(0, 0, 28, 28).data;
+  const grid = Float64Array.from({ length: 784 }, (_, i) => rgba[i * 4 + 3] / 255);
+  return { sample: { px: centerDigit28(grid, 28), y: Number($('cLabel').value) } };
+}
+
+function toCsv() {
+  if (state.mode === 'rnn') {
+    return 'date,dow,sales,promo,holiday\n' + getSales().map(s => `${s.date},${DOW[s.dow]},${s.y},${s.promo ? 1 : 0},${s.holiday ? 1 : 0}`).join('\n');
+  }
+  return state.images.map(s => [s.y, ...Array.from(s.px, v => Math.round(v * 255))].join(',')).join('\n');
+}
+
+/* ---------- Training control ---------- */
+function setPlaying(on) {
+  state.playing = on;
+  $('playBtn').textContent = on ? '❚❚ Pause' : state.trainer && state.trainer.done ? '↻ Train again' : '▶ Train';
+}
+function startStep() {
+  const info = state.trainer.step(true);
+  if (!info) return;
+  state.traced = info.sample;
+  state.anim = makeAnim('train', info);
+  renderTable();
+}
+function makeAnim(type, info) {
+  const unit = SPEEDS[$('speed').value] || SPEEDS.fast;
+  const phases = state.mode === 'rnn'
+    ? [{ kind: 'forward', l: 0, dur: unit * 1.2 }, { kind: 'forward', l: 1, dur: unit }, { kind: 'loss', dur: unit * 1.6 }]
+    : [{ kind: 'forward', l: 0, dur: unit }, { kind: 'forward', l: 1, dur: unit }, { kind: 'forward', l: 2, dur: unit }, { kind: 'loss', dur: unit * 1.6 }];
+  if (type === 'train') {
+    phases.push({ kind: 'backward', dur: unit * 1.2 });
+    phases.push({ kind: 'update', dur: unit * 1.6 });
+  }
+  return { type, info, phases, index: 0, time: 0 };
+}
+function finishAnim() {
+  const anim = state.anim;
+  state.view = anim.info;
+  state.anim = null;
+  if (anim.type !== 'train') return;
+  if (anim.info.epochDone) { renderTable(); drawResult(); drawCharts(); }
+  updateStats();
+  if (state.trainer.done) {
+    setPlaying(false);
+    setPhase(`<b>Training complete.</b> ${state.trainer.reason}`);
+    renderTable();
+    drawResult();
+  }
+}
+function turboTick(now) {
+  const start = performance.now();
+  let info = null;
+  do { info = state.trainer.step(false) || info; } while (!state.trainer.done && performance.now() - start < 12);
+  state.view = info;
+  if (state.trainer.done) {
+    setPlaying(false);
+    setPhase(`<b>Training complete.</b> ${state.trainer.reason}`);
+  } else {
+    setPhase(`<b>Turbo training</b> — epoch ${state.trainer.epoch + 1}. Connection colours and widths show the weights changing.`);
+  }
+  if (now - state.turboShown > 150 || state.trainer.done) {
+    state.turboShown = now;
+    renderTable();
+    drawResult();
+    drawCharts();
+    updateStats();
+  }
+}
+function runPrediction(sample) {
+  if (!state.model) return;
+  setPlaying(false);
+  if (state.anim && state.anim.type === 'train') finishAnim();
+  let cache, note;
+  if (state.mode === 'rnn') {
+    const { T, mean, std } = state.prep;
+    const series = getSales();
+    const idx = sample.i != null ? sample.i : series.length;
+    if (idx < T) { $('customMsg').textContent = `Need ${T} previous days before this date.`; return; }
+    const window = [];
+    if (idx <= series.length && series[idx - 1] === sample) {
+      for (let k = T; k >= 1; k--) window.push((series[idx - k].y - mean) / std);
+    } else {
+      const src = series.slice(-T);
+      for (const s of src) window.push((s.y - mean) / std);
+    }
+    cache = state.model.forward([Float64Array.from(window)], false);
+    const pred = cache.output[0][0] * std + mean;
+    note = `Predicted next-day sales: <b>${money(pred)}</b>` + (sample.y != null ? ` · actual ${money(sample.y)}` : '');
+  } else {
+    cache = state.model.forward([sample.px], false);
+    const y = cache.output[0], cls = y.indexOf(Math.max(...y));
+    note = `Prediction: <b>digit ${cls}</b> (${(y[cls] * 100).toFixed(0)}%)`;
+  }
+  if (!state.trainer.history.length) note += ' · <span class="bad">the model is untrained</span>';
+  state.traced = sample;
+  state.anim = makeAnim('predict', { cache, sample, target: null });
+  state.anim.note = note;
+  $('customMsg').innerHTML = note;
+  renderTable();
+}
+
+function setPhase(html) {
+  if ($('phaseText').innerHTML !== html) $('phaseText').innerHTML = html;
+}
+function describePhase(anim) {
+  const p = anim.phases[anim.index], info = anim.info;
+  const head = anim.type === 'train' ? `Epoch ${info.epoch} · batch ${info.batch}/${info.batches} (${info.size} samples) · ` : '';
+  if (state.mode === 'rnn') {
+    if (p.kind === 'forward' && p.l === 0) return `${head}<b>Forward unroll</b>: h<sub>t</sub> = ${state.model.act}(W<sub>xh</sub> x<sub>t</sub> + W<sub>hh</sub> h<sub>t−1</sub> + b). Hidden state is carried across ${state.model.T} days.`;
+    if (p.kind === 'forward') return `${head}<b>Readout</b>: ŷ = W<sub>hy</sub> h<sub>T</sub> + b (linear). One number: next-day sales.`;
+    if (p.kind === 'loss') {
+      if (anim.type === 'predict') return anim.note;
+      const pred = info.cache.output[0][0] * state.prep.std + state.prep.mean;
+      const truth = info.target[0] * state.prep.std + state.prep.mean;
+      return `${head}<b>Loss</b>: MSE = ${info.loss.toFixed(4)} · traced day predicted ${money(pred)}, true ${money(truth)}`;
+    }
+    if (p.kind === 'backward') return `${head}<b>BPTT</b>: the error flows back through time and into W<sub>xh</sub>, W<sub>hh</sub>, W<sub>hy</sub>. Gradients are clipped at norm 5.`;
+    return `${head}<b>Adam update</b>: m = 0.9m + 0.1g, v = 0.999v + 0.001g², W ← W − lr·m̂/(√v̂ + ε). Green = increased, red = decreased.`;
+  }
+  const names = ['28×28 input → Conv1 + ' + state.model.act + ' → 2×2 pool', 'Conv2 + ' + state.model.act + ' → 2×2 pool', 'Flatten → Dense + Softmax'];
+  if (p.kind === 'forward') return `${head}<b>Forward pass</b>: ${names[p.l]}`;
+  if (p.kind === 'loss') {
+    if (anim.type === 'predict') return anim.note;
+    const y = info.cache.output[0], cls = y.indexOf(Math.max(...y)), truth = info.target.indexOf(1);
+    return `${head}<b>Loss</b>: categorical cross-entropy = ${info.loss.toFixed(4)} · predicted ${cls} (${(y[cls] * 100).toFixed(0)}%), true ${truth}`;
+  }
+  if (p.kind === 'backward') return `${head}<b>Backpropagation</b>: δ flows through the dense layer, then unpools and through each convolution.`;
+  return `${head}<b>Adam update</b>: filters and dense weights move. Green = increased, red = decreased.`;
+}
+
+function updateStats() {
+  const t = state.trainer;
+  if (!t) { $('stats').innerHTML = ''; return; }
+  const last = t.history[t.history.length - 1];
+  const isRnn = state.mode === 'rnn';
+  const metric = m => (!m ? '–' : isRnn ? money(m.metric) : `${(m.metric * 100).toFixed(1)}%`);
+  const loss = m => (m ? m.loss.toFixed(4) : '–');
+  const items = [
+    ['Epoch', `${t.epoch} / ${t.opts.epochs}`],
+    ['Adam steps', t.model.t],
+    ['Train loss', loss(last && last.train)],
+    ['Val loss', loss(last && last.val)],
+    [isRnn ? 'Train MAE' : 'Train accuracy', metric(last && last.train)],
+    [isRnn ? 'Val MAE' : 'Val accuracy', metric(last && last.val)]
+  ];
+  if (t.opts.earlyStop) items.push(['Early-stop wait', `${t.wait} / ${t.opts.patience}`]);
+  $('stats').innerHTML = items.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('');
+}
+
+/* ---------- Canvas helpers ---------- */
+function fit(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function text(g, str, x, y, color = MUTED, align = 'center', size = 11, weight = '') {
+  g.fillStyle = color;
+  g.font = `${weight} ${size}px system-ui, sans-serif`;
+  g.textAlign = align;
+  g.textBaseline = 'middle';
+  g.fillText(str, x, y);
+}
+function dot(g, x, y, r, fill) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function drawMap(g, data, C, H, W, x0, y0, cell, n, f) {
+  const off = ((n * C + f) * H) * W;
+  let max = 1e-9;
+  for (let i = 0; i < H * W; i++) max = Math.max(max, Math.abs(data[off + i]));
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      const v = data[off + r * W + c] / max;
+      g.fillStyle = v >= 0 ? `rgba(37,99,235,${Math.abs(v)})` : `rgba(234,88,12,${Math.abs(v)})`;
+      g.fillRect(x0 + c * cell, y0 + r * cell, cell, cell);
+    }
+  }
+  g.strokeStyle = '#e2e8f0';
+  g.strokeRect(x0, y0, W * cell, H * cell);
+}
+
+function drawNetwork() {
+  const { g, w, h } = fit($('netCanvas'));
+  if (!state.model) return;
+  const anim = state.anim;
+  const phase = anim ? anim.phases[anim.index] : null;
+  const k = anim ? Math.min(1, anim.time / phase.dur) : 1;
+  const info = anim ? anim.info : state.view;
+  const cache = info && info.cache;
+  if (state.mode === 'rnn') drawRnn(g, w, h, anim, phase, k, cache, info);
+  else drawCnn(g, w, h, anim, phase, k, cache, info);
+}
+
+function drawRnn(g, w, h, anim, phase, k, cache, info) {
+  const T = state.model.T, Hn = state.model.H;
+  const left = 50, right = w - 90, top = 56, bottom = h - 36;
+  const colW = (right - left) / (T + 0.6);
+  const gapH = Math.min(28, (bottom - top - 70) / Math.max(1, Hn - 1));
+  const rH = Math.max(5, Math.min(11, gapH * 0.38));
+  const yH0 = top + 24;
+  const yX = bottom - 18;
+  const nodesH = [], nodesX = [];
+  for (let t = 0; t < T; t++) {
+    const x = left + colW * t;
+    nodesX.push({ x, y: yX, r: 8 });
+    const col = [];
+    for (let j = 0; j < Hn; j++) col.push({ x, y: yH0 + j * gapH, r: rH });
+    nodesH.push(col);
+  }
+  const out = { x: right + 18, y: yH0 + (Hn - 1) * gapH / 2, r: 16 };
+  state.hits = [];
+
+  const before = anim && anim.type === 'train' ? info.before : null;
+  const showUpdate = phase && phase.kind === 'update';
+  const wNow = (name, i) => {
+    const now = state.model[name][i];
+    if (!before) return now;
+    if (!showUpdate) return before[name][i];
+    return lerp(before[name][i], now, k);
+  };
+
+  for (let t = 0; t < T; t++) {
+    const xt = nodesX[t];
+    for (let j = 0; j < Hn; j++) {
+      const hj = nodesH[t][j];
+      const v = wNow('Wxh', j);
+      g.beginPath(); g.moveTo(xt.x, xt.y); g.lineTo(hj.x, hj.y);
+      g.strokeStyle = `rgba(${v >= 0 ? '37,99,235' : '234,88,12'},0.35)`;
+      g.lineWidth = 0.6 + Math.abs(v);
+      g.stroke();
+    }
+    if (t > 0) {
+      for (let j = 0; j < Hn; j++) {
+        for (let i = 0; i < Hn; i++) {
+          const v = wNow('Whh', j * Hn + i);
+          g.beginPath(); g.moveTo(nodesH[t - 1][i].x, nodesH[t - 1][i].y); g.lineTo(nodesH[t][j].x, nodesH[t][j].y);
+          g.strokeStyle = `rgba(${v >= 0 ? '37,99,235' : '234,88,12'},0.12)`;
+          g.lineWidth = 0.4;
+          g.stroke();
+        }
+      }
+    }
+  }
+  for (let j = 0; j < Hn; j++) {
+    const v = wNow('Why', j);
+    g.beginPath(); g.moveTo(nodesH[T - 1][j].x, nodesH[T - 1][j].y); g.lineTo(out.x, out.y);
+    g.strokeStyle = `rgba(${v >= 0 ? '37,99,235' : '234,88,12'},0.5)`;
+    g.lineWidth = 1 + Math.abs(v);
+    g.stroke();
+  }
+
+  if (phase && phase.kind === 'forward' && phase.l === 0 && cache) {
+    const tPulse = Math.min(T - 1, Math.floor(k * T));
+    const frac = k * T - tPulse;
+    for (let j = 0; j < Hn; j++) {
+      const a = tPulse ? nodesH[tPulse - 1][j] : nodesX[0];
+      const b = nodesH[tPulse][j];
+      dot(g, lerp(a.x, b.x, frac), lerp(a.y, b.y, frac), 3, BLUE);
+    }
+  }
+  if (phase && phase.kind === 'forward' && phase.l === 1) {
+    for (let j = 0; j < Hn; j++) {
+      const a = nodesH[T - 1][j];
+      dot(g, lerp(a.x, out.x, k), lerp(a.y, out.y, k), 3.2, ORANGE);
+    }
+  }
+  if (phase && phase.kind === 'backward') {
+    for (let j = 0; j < Hn; j++) {
+      const a = out, b = nodesH[T - 1][j];
+      dot(g, lerp(a.x, b.x, k), lerp(a.y, b.y, k), 3, RED);
+    }
+  }
+
+  const reachedT = () => {
+    if (!cache) return -1;
+    if (!anim) return T;
+    if (phase.kind === 'forward' && phase.l === 0) return Math.floor(k * T);
+    return T;
+  };
+  const tShow = reachedT();
+  const seq = cache && cache.seqs[0];
+  for (let t = 0; t < T; t++) {
+    const n = nodesX[t];
+    const active = seq && t <= tShow;
+    const v = active ? seq[t] : 0;
+    dot(g, n.x, n.y, n.r, '#fff');
+    if (active) dot(g, n.x, n.y, n.r, `rgba(37,99,235,${Math.min(1, Math.abs(v))})`);
+    g.beginPath(); g.arc(n.x, n.y, n.r, 0, Math.PI * 2); g.strokeStyle = '#1d4ed8'; g.lineWidth = 1.4; g.stroke();
+    text(g, `t=${t + 1}`, n.x, n.y + 16, MUTED, 'center', 9);
+    if (active) text(g, v.toFixed(1), n.x, n.y, Math.abs(v) > 0.55 ? '#fff' : INK, 'center', 8);
+    for (let j = 0; j < Hn; j++) {
+      const hnode = nodesH[t][j];
+      const hv = cache && t < tShow ? cache.h[t][0][j] : 0;
+      const on = cache && t < tShow;
+      dot(g, hnode.x, hnode.y, hnode.r, '#fff');
+      if (on) dot(g, hnode.x, hnode.y, hnode.r, hv >= 0 ? `rgba(37,99,235,${Math.min(1, Math.abs(hv))})` : `rgba(234,88,12,${Math.min(1, Math.abs(hv))})`);
+      g.beginPath(); g.arc(hnode.x, hnode.y, hnode.r, 0, Math.PI * 2); g.strokeStyle = '#1d4ed8'; g.lineWidth = 1.3; g.stroke();
+    }
+  }
+  const yv = cache && (tShow >= T || (phase && phase.kind !== 'forward') || (phase && phase.l === 1 && k > 0.5)) ? cache.output[0][0] : null;
+  dot(g, out.x, out.y, out.r, '#fff');
+  if (yv != null) {
+    const pred = yv * state.prep.std + state.prep.mean;
+    dot(g, out.x, out.y, out.r, `rgba(22,163,74,0.35)`);
+    text(g, money(pred), out.x + out.r + 8, out.y, INK, 'left', 12, '600');
+  }
+  g.beginPath(); g.arc(out.x, out.y, out.r, 0, Math.PI * 2); g.strokeStyle = '#15803d'; g.lineWidth = 2; g.stroke();
+  text(g, 'ŷ sales', out.x, out.y, INK, 'center', 10);
+  text(g, 'Input x_t (normalised sales)', left, h - 10, MUTED, 'left');
+  if (w >= 560) {
+    text(g, `Hidden (${state.model.act})`, left, 16, INK, 'left', 12, '600');
+    text(g, `Unrolled RNN · T=${T}`, w / 2, 16, INK, 'center', 13, '600');
+  } else text(g, `Unrolled RNN · T=${T} · hidden (${state.model.act})`, left, 16, INK, 'left', 12, '600');
+}
+
+function drawCnn(g, w, h, anim, phase, k, cache, info) {
+  const m = state.model;
+  const input = cache ? cache.x : (state.traced && state.traced.px);
+  text(g, 'Input 28×28', 18, 16, INK, 'left', 12, '600');
+  text(g, `Conv1 (${m.f1} maps) + pool`, 210, 16, INK, 'left', 12, '600');
+  text(g, `Conv2 (${m.f2} maps) + pool`, 430, 16, INK, 'left', 12, '600');
+  text(g, 'Softmax', w - 90, 16, INK, 'left', 12, '600');
+
+  const cellIn = Math.min(6.4, (h - 80) / 28);
+  const xIn = 18, yIn = 40;
+  if (input) {
+    const src = cache ? cache.x : input;
+    for (let r = 0; r < 28; r++) {
+      for (let c = 0; c < 28; c++) {
+        const v = src[r * 28 + c];
+        g.fillStyle = `rgb(${255 - v * 255|0},${255 - v * 255|0},${255 - v * 255|0})`;
+        g.fillRect(xIn + c * cellIn, yIn + r * cellIn, cellIn, cellIn);
+      }
+    }
+  } else {
+    g.strokeStyle = '#e2e8f0';
+    g.strokeRect(xIn, yIn, 28 * cellIn, 28 * cellIn);
+    text(g, 'no sample yet', xIn + 70, yIn + 90);
+  }
+
+  const show1 = cache && (!phase || phase.kind !== 'forward' || phase.l >= 1 || (phase.l === 0 && k > 0.6));
+  const show2 = cache && (!phase || phase.kind !== 'forward' || phase.l >= 2 || (phase.l === 1 && k > 0.6));
+  const showOut = cache && (!phase || phase.kind !== 'forward' || phase.l >= 2 && k > 0.55 || phase.kind === 'loss' || phase.kind === 'backward' || phase.kind === 'update');
+
+  if (show1) {
+    const cell = 3.2, cols = Math.min(m.f1, 4);
+    for (let f = 0; f < m.f1; f++) {
+      const x = 210 + (f % cols) * (14 * cell + 8);
+      const y = 40 + Math.floor(f / cols) * (14 * cell + 16);
+      drawMap(g, cache.p1.out, m.f1, 14, 14, x, y, cell, 0, f);
+      text(g, String(f + 1), x, y - 8, MUTED, 'left', 9);
+    }
+  }
+  if (show2) {
+    const cell = 5, cols = Math.min(m.f2, 4);
+    for (let f = 0; f < m.f2; f++) {
+      const x = 430 + (f % cols) * (7 * cell + 10);
+      const y = 40 + Math.floor(f / cols) * (7 * cell + 18);
+      drawMap(g, cache.p2.out, m.f2, 7, 7, x, y, cell, 0, f);
+      text(g, String(f + 1), x, y - 8, MUTED, 'left', 9);
+    }
+  }
+
+  const ox = w - 70, oy0 = 50, gap = Math.min(46, (h - 80) / 10);
+  for (let j = 0; j < 10; j++) {
+    const y = oy0 + j * gap, r = 14;
+    const p = showOut ? cache.output[0][j] : 0;
+    dot(g, ox, y, r, '#fff');
+    if (showOut) dot(g, ox, y, r, `rgba(37,99,235,${p})`);
+    g.beginPath(); g.arc(ox, y, r, 0, Math.PI * 2);
+    g.strokeStyle = showOut && cache.output[0].indexOf(Math.max(...cache.output[0])) === j ? GREEN : '#1d4ed8';
+    g.lineWidth = 2; g.stroke();
+    text(g, String(j), ox, y, p > 0.55 ? '#fff' : INK, 'center', 11, '600');
+    if (showOut) text(g, `${(p * 100).toFixed(0)}%`, ox + 22, y, INK, 'left', 10);
+    if (info && info.target && info.target[j] === 1 && anim && anim.type === 'train' && phase && phase.kind !== 'forward') {
+      text(g, 'true', ox + 22, y + 12, GREEN, 'left', 9, '700');
+    }
+  }
+
+  g.strokeStyle = 'rgba(37,99,235,0.15)';
+  g.lineWidth = 8;
+  g.beginPath(); g.moveTo(xIn + 28 * cellIn, yIn + 14 * cellIn); g.lineTo(208, 120); g.stroke();
+  g.beginPath(); g.moveTo(400, 120); g.lineTo(428, 120); g.stroke();
+  g.beginPath(); g.moveTo(620, 140); g.lineTo(ox - 24, oy0 + 4.5 * gap); g.stroke();
+  if (phase && phase.kind === 'update') {
+    text(g, 'Adam is updating conv filters and dense weights', w / 2, h - 14, GREEN);
+  }
+}
+
+/* ---------- Charts ---------- */
+function lineChart(canvas, pick, percent) {
+  const { g, w, h } = fit(canvas);
+  const history = state.trainer ? state.trainer.history : [];
+  if (!history.length) { text(g, 'Appears after the first epoch', w / 2, h / 2); return; }
+  const series = [['train', BLUE], ['val', ORANGE]].filter(([key]) => history[0][key]);
+  const all = history.flatMap(e => series.map(([key]) => pick(e[key])));
+  const max = percent ? 1 : Math.max(...all, 1e-6) * 1.05;
+  const box = { l: 44, r: w - 8, t: 22, b: h - 20 };
+  const X = i => box.l + (history.length === 1 ? 0 : (box.r - box.l) * i / (history.length - 1));
+  const Y = v => box.b - (box.b - box.t) * v / max;
+  for (let n = 0; n <= 4; n++) {
+    const v = max * n / 4;
+    g.strokeStyle = '#f1f5f9';
+    g.beginPath(); g.moveTo(box.l, Y(v)); g.lineTo(box.r, Y(v)); g.stroke();
+    text(g, percent ? `${Math.round(v * 100)}%` : v.toFixed(max < 5 ? 2 : 0), box.l - 5, Y(v), MUTED, 'right', 10);
+  }
+  text(g, '1', box.l, h - 9);
+  text(g, `epoch ${history.length}`, box.r, h - 9, MUTED, 'right');
+  series.forEach(([key, color], s) => {
+    g.beginPath();
+    history.forEach((e, i) => (i ? g.lineTo(X(i), Y(pick(e[key]))) : g.moveTo(X(i), Y(pick(e[key])))));
+    g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+    dot(g, X(history.length - 1), Y(pick(history[history.length - 1][key])), 3, color);
+    dot(g, box.l + 8 + s * 70, 9, 4, color);
+    text(g, key === 'val' ? 'validation' : 'train', box.l + 16 + s * 70, 9, INK, 'left');
+  });
+  const best = state.trainer.best.epoch;
+  if (state.trainer.opts.earlyStop && best) {
+    g.setLineDash([4, 4]);
+    g.strokeStyle = GREEN;
+    g.beginPath(); g.moveTo(X(best - 1), box.t); g.lineTo(X(best - 1), box.b); g.stroke();
+    g.setLineDash([]);
+    text(g, 'best', X(best - 1), box.t - 4, GREEN, 'center', 10);
+  }
+}
+function drawCharts() {
+  lineChart($('lossCanvas'), m => m.loss, false);
+  lineChart($('metricCanvas'), m => m.metric, state.mode === 'cnn');
+}
+
+function drawResult() {
+  const { g, w, h } = fit($('resultCanvas'));
+  const title = $('resultTitle');
+  if (!state.model) { title.textContent = 'Result'; return; }
+  if (state.mode === 'cnn') {
+    title.textContent = 'Confusion matrix (all samples)';
+    if (!state.trainer.history.length) {
+      text(g, 'Train the network to fill the confusion matrix', w / 2, h / 2);
+      return;
+    }
+    const n = 10;
+    const counts = Array.from({ length: n }, () => Array(n).fill(0));
+    const outs = state.model.forward(state.images.map(s => s.px), false).output;
+    outs.forEach((out, i) => counts[state.images[i].y][out.indexOf(Math.max(...out))]++);
+    const size = Math.min(w - 50, h - 40);
+    const x0 = (w - size) / 2 + 14, y0 = 10;
+    const cell = (size - 14) / n;
+    counts.forEach((row, r) => {
+      const rowMax = Math.max(1, row.reduce((a, b) => a + b, 0));
+      text(g, String(r), x0 - 8, y0 + 16 + (r + 0.5) * cell, INK, 'right');
+      text(g, String(r), x0 + (r + 0.5) * cell, y0 + 8, INK);
+      row.forEach((count, c) => {
+        const share = count / rowMax;
+        g.fillStyle = r === c ? `rgba(37,99,235,${0.06 + share * 0.9})` : `rgba(234,88,12,${share * 0.9})`;
+        g.fillRect(x0 + c * cell, y0 + 16 + r * cell, cell - 1, cell - 1);
+        if (count) text(g, String(count), x0 + (c + 0.5) * cell, y0 + 16 + (r + 0.5) * cell, share > 0.55 ? '#fff' : INK, 'center', 9);
+      });
+    });
+    text(g, 'rows = true digit · columns = predicted', w / 2, y0 + size + 18);
+    return;
+  }
+  title.textContent = 'Sales: actual, one-step fit, and forecast';
+  const series = getSales();
+  const range = $('rangeSelect').value;
+  const nShow = range === 'all' ? series.length : Math.min(series.length, +range);
+  const view = series.slice(series.length - nShow);
+  const preds = state.trainer.history.length ? rnnOneStepSeries(state.model, state.prep) : [];
+  const origin = $('originSelect').value;
+  const horizon = 14;
+  let fc = [], fcStart = view.length;
+  if (state.trainer.history.length) {
+    const { T, mean, std } = state.prep;
+    if (origin === 'future') {
+      const win = series.slice(-T).map(s => (s.y - mean) / std);
+      fc = rnnRoll(state.model, win, horizon).map(z => z * std + mean);
+      fcStart = view.length;
+    } else {
+      const startIdx = Math.max(T, series.length - horizon);
+      const win = series.slice(startIdx - T, startIdx).map(s => (s.y - mean) / std);
+      fc = rnnRoll(state.model, win, series.length - startIdx).map(z => z * std + mean);
+      fcStart = view.findIndex(s => s.i === startIdx);
+      if (fcStart < 0) fcStart = view.length;
+    }
+  }
+  const nums = view.map(s => s.y).concat(preds.filter(v => v != null), fc);
+  const lo = Math.min(...nums) * 0.92, hi = Math.max(...nums) * 1.06;
+  const box = { l: 48, r: w - 12, t: 12, b: h - 36 };
+  const X = i => box.l + (box.r - box.l) * i / Math.max(1, view.length - 1 + (origin === 'future' ? horizon : 0));
+  const Y = v => box.b - (box.b - box.t) * (v - lo) / (hi - lo || 1);
+  for (let n = 0; n <= 4; n++) {
+    const v = lo + (hi - lo) * n / 4;
+    g.strokeStyle = '#f1f5f9';
+    g.beginPath(); g.moveTo(box.l, Y(v)); g.lineTo(box.r, Y(v)); g.stroke();
+    text(g, money(v), box.l - 6, Y(v), MUTED, 'right', 10);
+  }
+  g.beginPath();
+  view.forEach((s, i) => (i ? g.lineTo(X(i), Y(s.y)) : g.moveTo(X(i), Y(s.y))));
+  g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke();
+  if (preds.length) {
+    g.beginPath();
+    let started = false;
+    view.forEach((s, i) => {
+      if (preds[s.i] == null) return;
+      if (!started) { g.moveTo(X(i), Y(preds[s.i])); started = true; }
+      else g.lineTo(X(i), Y(preds[s.i]));
+    });
+    g.strokeStyle = BLUE; g.lineWidth = 1.4; g.stroke();
+  }
+  if (fc.length && fcStart >= 0) {
+    g.setLineDash([5, 4]);
+    g.beginPath();
+    const x0 = origin === 'future' ? X(view.length - 1) : X(fcStart);
+    const y0 = origin === 'future' ? Y(view[view.length - 1].y) : Y(view[Math.max(0, fcStart)].y);
+    g.moveTo(x0, y0);
+    fc.forEach((v, i) => g.lineTo(origin === 'future' ? X(view.length + i) : X(fcStart + i), Y(v)));
+    g.strokeStyle = ORANGE; g.lineWidth = 2; g.stroke();
+    g.setLineDash([]);
+  }
+  text(g, view[0].date, box.l, h - 12, MUTED, 'left', 10);
+  text(g, view[view.length - 1].date, box.r, h - 12, MUTED, 'right', 10);
+  dot(g, box.l + 8, 10, 3, INK); text(g, 'actual', box.l + 16, 10, INK, 'left', 10);
+  dot(g, box.l + 80, 10, 3, BLUE); text(g, '1-step pred', box.l + 88, 10, INK, 'left', 10);
+  dot(g, box.l + 180, 10, 3, ORANGE); text(g, origin === 'future' ? 'forecast' : 'backtest', box.l + 188, 10, INK, 'left', 10);
+}
+
+function refreshPanels() {
+  renderTable();
+  updateStats();
+  drawResult();
+  drawCharts();
+}
+
+/* ---------- Main loop ---------- */
+let lastFrame = 0;
+function frame(now) {
+  const dt = Math.min(50, now - (lastFrame || now));
+  lastFrame = now;
+  const turbo = $('speed').value === 'turbo';
+  if (state.playing && turbo && state.trainer) {
+    state.anim = null;
+    turboTick(now);
+  } else {
+    if (state.playing && !state.anim) startStep();
+    const anim = state.anim;
+    if (anim) {
+      setPhase(describePhase(anim));
+      if (state.playing || anim.single || anim.type === 'predict') anim.time += dt;
+      if (anim.time >= anim.phases[anim.index].dur) {
+        if (anim.index < anim.phases.length - 1) { anim.index++; anim.time = 0; }
+        else finishAnim();
+      }
+    }
+  }
+  drawNetwork();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Events ---------- */
+$('modeTabs').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (button) selectMode(button.dataset.mode);
+});
+$('storeSelect').innerHTML = STORES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+$('storeSelect').addEventListener('change', () => {
+  state.store = +$('storeSelect').value;
+  state.page = 0;
+  rebuild('Store changed, so the model was reset.');
+});
+$('prevBtn').addEventListener('click', () => { state.page--; renderTable(); });
+$('nextBtn').addEventListener('click', () => { state.page++; renderTable(); });
+$('lastBtn').addEventListener('click', () => {
+  state.page = Math.floor((getSales().length - 1) / 10);
+  renderTable();
+});
+$('tableBody').addEventListener('click', e => {
+  const row = e.target.closest('tr');
+  if (!row) return;
+  const index = Number(row.dataset.i);
+  if (e.target.closest('button')) {
+    state.images.splice(index, 1);
+    rebuild('Sample deleted, so the model was reset.');
+  } else if (state.mode === 'rnn') runPrediction(getSales()[index]);
+  else runPrediction(state.images[index]);
+});
+$('predictBtn').addEventListener('click', () => {
+  const { sample, error } = readCustom();
+  if (error) $('customMsg').textContent = error;
+  else runPrediction(sample);
+});
+$('addBtn').addEventListener('click', () => {
+  const { sample, error } = readCustom();
+  if (error) { $('customMsg').textContent = error; return; }
+  if (state.mode === 'rnn') {
+    getSales().push(sample);
+    sample.i = getSales().length - 1;
+    state.page = Math.floor((getSales().length - 1) / 10);
+    rebuild('Day added, so the model was reset. Press <b>Train</b>.');
+    $('customMsg').textContent = `Added ${sample.date} as day #${getSales().length}.`;
+  } else {
+    state.images.push(sample);
+    state.page = Math.floor((state.images.length - 1) / 10);
+    rebuild('Sample added, so the model was reset. Press <b>Train</b>.');
+    $('customMsg').textContent = `Added as sample #${state.images.length}.`;
+  }
+});
+$('removeBtn').addEventListener('click', () => {
+  const series = getSales();
+  if (series.length <= 40) { $('customMsg').textContent = 'Keep at least 40 days.'; return; }
+  series.pop();
+  state.page = Math.floor((series.length - 1) / 10);
+  rebuild('Last day removed, so the model was reset.');
+});
+$('exportBtn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv' }));
+  link.download = state.mode === 'rnn' ? `${STORES[state.store].name.replace(/\s+/g, '_').toLowerCase()}_sales.csv` : 'mnist_subset.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+$('restoreBtn').addEventListener('click', () => {
+  if (state.mode === 'rnn') state.sales[state.store] = makeSales(state.store);
+  else state.images = decodeMnist();
+  state.page = 0;
+  rebuild('Sample data restored.');
+});
+$('playBtn').addEventListener('click', () => {
+  if (!state.trainer) return;
+  if (state.playing) { setPlaying(false); return; }
+  if (state.trainer.done) rebuild();
+  if (state.anim && state.anim.type !== 'train') state.anim = null;
+  setPlaying(true);
+});
+$('stepBtn').addEventListener('click', () => {
+  if (!state.trainer) return;
+  setPlaying(false);
+  if (state.anim && state.anim.type === 'train') finishAnim();
+  if (state.trainer.done) { setPhase(`<b>Training complete.</b> ${state.trainer.reason} Press Reset weights to start again.`); return; }
+  startStep();
+  state.anim.single = true;
+});
+$('resetBtn').addEventListener('click', () => rebuild('Weights reset.'));
+$('speed').addEventListener('change', () => {
+  const unit = SPEEDS[$('speed').value];
+  if (state.anim && state.anim.type === 'train' && !unit) finishAnim();
+  else if (state.anim && unit) {
+    const old = state.anim;
+    const fresh = makeAnim(old.type, old.info);
+    old.time *= fresh.phases[old.index].dur / old.phases[old.index].dur;
+    old.phases = fresh.phases;
+  }
+});
+$('rangeSelect').addEventListener('change', drawResult);
+$('originSelect').addEventListener('change', drawResult);
+for (const id of ['window', 'hiddenUnits', 'rnnAct', 'filters', 'cnnAct', 'valSplit', 'dropoutOn', 'dropoutRate', 'bnOn']) {
+  $(id).addEventListener('change', () => rebuild('Model settings changed, so the weights were reset.'));
+}
+for (const id of ['epochs', 'batchSize', 'lr', 'esOn', 'patience']) {
+  $(id).addEventListener('change', () => {
+    if (!state.trainer) return;
+    if (state.trainer.done) { rebuild('Training settings changed, so the model was reset.'); return; }
+    state.trainer.opts = trainingOptions();
+    updateStats();
+    drawCharts();
+  });
+}
+window.addEventListener('resize', () => { drawResult(); drawCharts(); });
+
+selectMode('cnn');
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
