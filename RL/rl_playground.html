@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reinforcement Learning Playground</title>
+<style>
+:root{
+  --obstacle:#111111;
+  --start:#e53935;
+  --goal:#2e9b4a;
+  --visited:#9fd6f6;
+  --path:#ffd633;
+  --agent:#7c3aed;
+  --line:#d5d9e0;
+  --ink:#1d2433;
+  --muted:#667085;
+  --accent:#1f5fbf;
+  --bg-soft:#f5f7fa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+
+.app{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:32px;
+  max-width:1200px;margin:0 auto;padding:24px}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;gap:20px;padding:16px}
+  .maze-col{order:-1}
+}
+
+/* ---------- Left panel ---------- */
+.panel h1{font-size:20px;margin:0 0 2px}
+.panel .sub{margin:0 0 14px;color:var(--muted)}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 14px;min-width:0}
+fieldset:disabled{opacity:.55}
+legend{padding:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  float:left;width:100%;margin-bottom:8px}
+fieldset > *:not(legend){clear:both}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row > label:first-child{min-width:92px;color:var(--muted)}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--ink)}
+.row input[type=number]{width:96px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fff}
+.val{min-width:38px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{flex:1;text-align:center;padding:6px 6px;cursor:pointer;border-left:1px solid var(--line);
+  user-select:none;font-size:13px}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:#fff}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.opt{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+.opt input{accent-color:var(--ink)}
+.opt small{color:var(--muted)}
+.note{margin:8px 0 0;color:var(--muted);font-size:12.5px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover:not(:disabled){background:var(--bg-soft)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.primary{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:8px;padding:9px 18px;
+  font-weight:600;cursor:pointer}
+.primary:hover:not(:disabled){background:#2a3348}
+.primary:disabled{opacity:.45;cursor:default}
+.primary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table.tf{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 0}
+table.tf th,table.tf td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
+table.tf th{font-weight:600;color:var(--muted);font-size:12px}
+table.tf td.num{font-variant-numeric:tabular-nums}
+.blocked{color:#b42318}
+.okc{color:#146c2e}
+.inspect-box{margin-top:12px;padding:10px 12px;background:var(--bg-soft);border-radius:8px}
+.inspect-box h3{margin:0 0 4px;font-size:13px}
+.inspect-box p{margin:4px 0;font-size:12.5px;color:var(--muted)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+/* ---------- Maze column ---------- */
+.maze-col{--w:min(720px, max(520px, calc(100vh - 270px)));min-width:0}
+@media (max-width:860px){.maze-col{--w:720px}}
+.maze-col > *{max-width:var(--w)}
+.maze-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.maze-head h2{margin:0;font-size:16px}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);
+  font-variant-numeric:tabular-nums}
+.badge.ok{color:#146c2e;border-color:#a6dbb4;background:#effaf2}
+.badge.bad{color:#b42318;border-color:#f3b5ae;background:#fef3f2}
+
+.board-wrap{container-type:inline-size;width:100%;position:relative}
+.board{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.cell{position:relative;aspect-ratio:1/1;min-width:0;background:#fff;display:flex;align-items:center;justify-content:center;
+  font-size:min(calc(100cqw / var(--n) * .22), 14px);color:#7a8294;cursor:pointer;
+  font-variant-numeric:tabular-nums;overflow:hidden}
+.cell:hover{box-shadow:inset 0 0 0 2px rgba(31,95,191,.35)}
+.cell .tag{display:none;font-weight:700;font-size:1.9em;position:relative;z-index:1}
+.hide-pos .cell .pos{display:none}
+.hide-pos .cell.start .tag,.hide-pos .cell.goal .tag{display:block}
+
+/* order matters: later rules win */
+.cell.visited{background:var(--visited);color:#42607a}
+.cell.heat{background:rgba(124,58,237,var(--heat))}
+.cell.path{background:var(--path);color:#6b5600}
+.cell.head{box-shadow:inset 0 0 0 3px #2a7fc0}
+.cell.wall{background:var(--obstacle);color:#8a8f9b}
+.cell.start{background:var(--start);color:#fff}
+.cell.goal{background:var(--goal);color:#fff}
+.cell.goal.flash{animation:flash .45s ease-in-out 3}
+@keyframes flash{50%{background:#7ee29a;box-shadow:inset 0 0 0 5px #146c2e}}
+
+/* value overlays */
+.cell svg{position:absolute;inset:0;width:100%;height:100%;display:none;overflow:visible}
+.board.overlay .cell:not(.wall):not(.goal) svg{display:block}
+.board.overlay .cell:not(.wall):not(.goal) .pos{position:absolute;top:1px;left:2px;font-size:.62em;line-height:1}
+.board.overlay .cell:not(.wall):not(.goal) .tag{display:none}
+.board.overlay .cell.start{background:#ffe0de;box-shadow:inset 0 0 0 3px var(--start);color:#8f1d1b}
+.board.overlay .cell.start.visited{background:#d5ecfa}
+.board.overlay .cell.start .pos::before{content:"S ";font-weight:800}
+.qa,.qt,.vd,.vt,.cd,.pol,.mv{display:none}
+.show-q.kind-q .qa,.show-q.kind-q .cd{display:inline}
+.show-q.kind-q.nums .qt{display:inline}
+.show-q.kind-v .vd{display:inline}
+.show-q.kind-v.nums .vt{display:inline}
+.show-pol:not(.show-q) .pol{display:inline}
+.show-pol.show-q.kind-v .mv.policy{display:inline}
+.mv.live{display:inline;fill:var(--agent)}
+.qa{stroke:#fff;stroke-width:1.5;stroke-linejoin:round}
+.qa.blk{stroke:#6b7280;stroke-width:2.5;stroke-dasharray:5 3}
+.qa.best{stroke:#111;stroke-width:5;stroke-dasharray:none}
+.qa.chosen{stroke:var(--agent);stroke-width:8;stroke-dasharray:none}
+.qa.masked{fill:none!important;stroke:#b8bec9;stroke-width:2;stroke-dasharray:3 4}
+.qt,.vt{font-size:12.5px;font-weight:700;fill:#111;text-anchor:middle;paint-order:stroke;stroke:#fff;
+  stroke-width:3px;stroke-linejoin:round}
+.vt{font-size:19px}
+.vd{stroke:#9aa1ae;stroke-width:1}
+.cd{fill:#8a92a3}
+.pol{fill:var(--ink);opacity:.8}
+.mv.policy{fill:var(--ink)}
+@container (max-width:460px){ .qt{display:none!important} }
+.small-cells .qt,.small-cells .vt{display:none!important}
+.small-cells .qa.best{stroke-width:8}
+
+/* transition inspector marks */
+.cell.sel{outline:3px solid #0f172a;outline-offset:-3px;z-index:2}
+.cell.nb-ok{outline:2px dashed var(--accent);outline-offset:-3px;z-index:1}
+.cell.nb-bad{outline:2px dashed #e11d48;outline-offset:-3px;z-index:1}
+.cell[data-act]::after{content:attr(data-act);position:absolute;top:2px;right:2px;font-size:11px;font-weight:700;
+  line-height:1;background:#fff;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:1px 3px}
+.cell.nb-bad[data-act]::after{color:#e11d48}
+
+/* agent, reward pop-ups, episode banner */
+.agent{position:absolute;left:0;top:0;border-radius:50%;background:var(--agent);border:2px solid #fff;
+  box-shadow:0 0 0 2px var(--agent),0 2px 8px rgba(0,0,0,.35);pointer-events:none;z-index:5}
+.agent::before,.agent::after{content:"";position:absolute;top:30%;width:18%;height:22%;border-radius:50%;background:#fff}
+.agent::before{left:23%}
+.agent::after{right:23%}
+.pop{position:absolute;z-index:6;pointer-events:none;font-weight:800;font-size:15px;padding:0 6px;border-radius:6px;
+  background:#fff;border:1.5px solid currentColor;transform:translate(-50%,-100%);animation:rise .9s ease-out forwards}
+@keyframes rise{0%{opacity:0;margin-top:6px}15%{opacity:1}70%{opacity:1}100%{opacity:0;margin-top:-22px}}
+.banner{position:absolute;z-index:7;left:50%;top:10px;transform:translateX(-50%);width:max-content;max-width:94%;
+  padding:8px 14px;border-radius:10px;background:#fff;border:2px solid;font-weight:700;text-align:center;
+  box-shadow:0 6px 20px rgba(0,0,0,.18);pointer-events:none}
+.banner.ok{color:#146c2e}
+.banner.bad{color:#b42318}
+.banner.info{color:var(--accent)}
+
+.reveal{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.reveal-top{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
+.reveal-top .opt{padding:2px 0}
+.reveal-top .main{font-weight:700}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.scale i{display:inline-block;width:130px;height:10px;border-radius:5px;border:1px solid var(--line)}
+
+.msg{margin:10px 0;padding:9px 12px;border-radius:8px;background:var(--bg-soft);color:var(--ink);
+  border:1px solid var(--line)}
+.msg.ok{background:#effaf2;border-color:#a6dbb4;color:#146c2e}
+.msg.warn{background:#fef3f2;border-color:#f3b5ae;color:#b42318;font-weight:600}
+
+.decision{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:112px}
+.dec-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:24px}
+.tagk{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:5px;text-transform:uppercase;letter-spacing:.04em}
+.tagk.explore{background:#fff1d6;color:#8a5200}
+.tagk.exploit{background:#e3edfc;color:#17468f}
+.tagk.random,.tagk.greedy{background:#efe7fd;color:#5521b5}
+.rw{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
+.formula{margin:8px 0;overflow-x:auto;white-space:nowrap}
+.chips{display:flex;gap:4px;overflow:hidden;height:21px}
+.chip{font-size:11.5px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12px}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.chart-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.chart-box h3{margin:0 0 6px;font-size:13px}
+.chart-box canvas{display:block;width:100%;height:170px}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:12.5px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.2);
+  vertical-align:-2px;margin-right:6px}
+
+.tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;padding:8px 10px;
+  font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tip .hl{background:#fff;color:var(--ink);border-radius:3px;padding:0 4px}
+
+@media (prefers-reduced-motion:reduce){
+  .agent{transition:none!important}
+  .pop,.cell.goal.flash{animation-duration:.01s}
+  .pop{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= LEFT ================= -->
+  <aside class="panel">
+    <h1>RL Playground</h1>
+    <p class="sub">Watch an agent learn a maze, one episode at a time.</p>
+
+    <fieldset id="fsAgent">
+      <legend>Agent type</legend>
+      <label class="opt"><input type="radio" name="algo" value="q" checked> Q-Learning <small>(off-policy control)</small></label>
+      <label class="opt"><input type="radio" name="algo" value="sarsa"> SARSA <small>(on-policy control)</small></label>
+      <label class="opt"><input type="radio" name="algo" value="td"> TD(0) <small>(state-value prediction)</small></label>
+      <p class="note" id="algoNote"></p>
+    </fieldset>
+
+    <fieldset id="fsParams">
+      <legend>Training parameters</legend>
+      <div class="row"><label for="episodes">Max episodes</label>
+        <input id="episodes" type="number" min="1" max="20000" step="1" value="500"></div>
+      <div class="row"><label for="maxSteps" title="An episode that reaches this many steps ends as a failure">Step limit</label>
+        <input id="maxSteps" type="number" min="1" max="20000" step="1" value="200"></div>
+      <div class="row"><label for="alpha">Learning rate α</label>
+        <input id="alpha" type="range" min="0.01" max="1" step="0.01" value="0.5"><span class="val" id="alphaVal">0.50</span></div>
+      <div class="row" id="epsRow"><label for="eps">Epsilon ε</label>
+        <input id="eps" type="range" min="0" max="1" step="0.01" value="0.1"><span class="val" id="epsVal">0.10</span></div>
+      <div class="row"><label for="gamma">Discount γ</label>
+        <input id="gamma" type="range" min="0" max="1" step="0.01" value="0.9"><span class="val" id="gammaVal">0.90</span></div>
+      <label class="opt"><input type="checkbox" id="allowBump" checked> <span>Agent may bump into walls <small>(stays put)</small></span></label>
+    </fieldset>
+
+    <fieldset id="fsRun">
+      <legend>Training controls</legend>
+      <div class="btn-row" style="margin-top:0">
+        <button class="primary" id="startBtn" type="button">▶ Start Training</button>
+        <button class="btn" id="pauseBtn" type="button">⏸ Pause</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="resetBtn" type="button">↺ Reset</button>
+        <button class="btn" id="replayBtn" type="button" title="Re-run this experiment from episode 1 with the same random seed">⟲ Replay Training</button>
+        <button class="btn" id="routeBtn" type="button">★ Replay learned route</button>
+      </div>
+      <div class="row"><label for="speed">Speed</label>
+        <input id="speed" type="range" min="1" max="10" value="5"><span class="val" id="speedVal">5</span></div>
+      <p class="note" id="speedNote"></p>
+    </fieldset>
+
+    <fieldset id="fsMaze">
+      <legend>Maze</legend>
+      <div class="seg" role="radiogroup" aria-label="Grid size">
+        <label><input type="radio" name="size" value="9" checked> 9 × 9</label>
+        <label><input type="radio" name="size" value="18"> 18 × 18</label>
+      </div>
+      <div class="row">
+        <label for="limit">Obstacles</label>
+        <input id="limit" type="range" min="0" max="79" value="20">
+        <span id="limitVal" class="val">20</span>
+      </div>
+      <div class="note" id="placedNote"></div>
+      <label class="opt"><input type="checkbox" id="guarantee" checked> <span>Keep randomized mazes solvable</span></label>
+      <div class="btn-row">
+        <button class="btn" id="randBtn" type="button">🎲 Randomize</button>
+        <button class="btn" id="clearBtn" type="button">Clear obstacles</button>
+      </div>
+    </fieldset>
+
+    <fieldset id="fsMode">
+      <legend>Click action</legend>
+      <div class="seg" role="radiogroup" aria-label="Click action">
+        <label title="Click a cell to add an obstacle, click an obstacle to remove it"><input type="radio" name="mode" value="obstacle" checked> Obstacle</label>
+        <label><input type="radio" name="mode" value="start"> Start</label>
+        <label><input type="radio" name="mode" value="goal"> Target</label>
+        <label title="Click a cell to see its transitions and values (right-click works in any mode)"><input type="radio" name="mode" value="inspect"> Inspect</label>
+      </div>
+      <p class="note" id="modeNote"></p>
+    </fieldset>
+
+    <fieldset id="fsTf">
+      <legend>Environment rules</legend>
+      <table class="tf" aria-label="Rewards">
+        <thead><tr><th>Event</th><th>Reward</th></tr></thead>
+        <tbody id="rewardRows"></tbody>
+      </table>
+      <p class="note">Actions: Up, Left, Down, Right. A blocked move leaves the agent where it is. Reaching the destination or the step limit is terminal, so no future value is added. The step-limit penalty is added to that last move's reward.</p>
+      <div class="inspect-box" id="inspect"></div>
+    </fieldset>
+
+    <fieldset id="fsView" style="border-bottom:0">
+      <legend>Display</legend>
+      <label class="opt"><input type="checkbox" id="showPos" checked> <span>Show grid positions (x, y)</span></label>
+      <label class="opt"><input type="checkbox" id="showVisits"> <span>Shade cells by visit count</span></label>
+    </fieldset>
+  </aside>
+
+  <!-- ================= RIGHT ================= -->
+  <main class="maze-col">
+    <div class="maze-head">
+      <h2 id="mazeTitle">9 × 9 GridWorld</h2>
+      <div class="badges">
+        <span id="epBadge" class="badge"></span>
+        <span id="badge" class="badge"></span>
+      </div>
+    </div>
+
+    <div class="board-wrap" id="wrap">
+      <div class="board" id="board" role="grid" aria-label="GridWorld maze"></div>
+      <div class="agent" id="agent" title="Agent"></div>
+      <div class="banner" id="banner" hidden></div>
+    </div>
+
+    <div class="reveal">
+      <div class="reveal-top">
+        <label class="opt main"><input type="checkbox" id="showQ" checked> <span id="revealLabel">Reveal Q-Values</span></label>
+        <label class="opt"><input type="checkbox" id="showNums" checked> <span>Numbers</span></label>
+        <label class="opt"><input type="checkbox" id="showPol"> <span>Greedy policy &amp; route</span></label>
+      </div>
+      <div class="scale" id="scaleBox"></div>
+    </div>
+
+    <div class="decision">
+      <div class="dec-top" id="decTop"></div>
+      <div class="formula" id="formula"></div>
+      <div class="chips" id="chips" aria-label="Recent rewards, newest first"></div>
+    </div>
+
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+    <div class="stats">
+      <div class="stat"><b id="stEp">–</b><span>Episode / maximum</span></div>
+      <div class="stat"><b id="stStep">–</b><span>Current step</span></div>
+      <div class="stat"><b id="stReward">–</b><span>Current episode reward</span></div>
+      <div class="stat"><b id="stBest">–</b><span>Best episode reward</span></div>
+      <div class="stat"><b id="stAvg">–</b><span>Average reward</span></div>
+      <div class="stat"><b id="stRate">–</b><span>Success rate</span></div>
+      <div class="stat"><b id="stSucc">–</b><span>Successful episodes</span></div>
+      <div class="stat"><b id="stExplore">–</b><span id="stExploreLbl">Exploration actions</span></div>
+      <div class="stat"><b id="stExploit">–</b><span>Exploitation actions</span></div>
+    </div>
+
+    <div class="chart-box">
+      <h3>Reward per episode</h3>
+      <canvas id="chart" aria-label="Chart of reward per episode"></canvas>
+      <div class="legend" style="margin-top:6px">
+        <span><i style="background:#2e9b4a"></i>Reached destination</span>
+        <span><i style="background:#e53935"></i>Hit step limit</span>
+        <span><i style="background:#1d2433"></i>Average of last 20</span>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i style="background:var(--obstacle)"></i>Obstacle</span>
+      <span><i style="background:var(--start)"></i>Start</span>
+      <span><i style="background:var(--goal)"></i>Destination</span>
+      <span><i style="background:var(--agent);border-radius:50%"></i>Agent</span>
+      <span><i style="background:var(--visited)"></i>This episode's route</span>
+      <span><i style="background:var(--path)"></i>Final learned route</span>
+      <span><i style="background:#fff;border:3px solid #111"></i>Best-known action</span>
+      <span><i style="background:#fff;border:3px solid var(--agent)"></i>Action just taken</span>
+      <span><i style="background:#fff;border:2px dashed #6b7280"></i>Blocked action</span>
+    </div>
+  </main>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ======================================================================
+ *  Configuration
+ * ==================================================================== */
+const REWARDS = {
+  goal:    100,   // move that reaches the destination
+  move:     -1,   // normal move
+  wall:     -5,   // move into an obstacle or off the grid (agent stays put)
+  timeout: -10,   // added to the last move when the step limit is reached
+};
+const DIRS = [
+  { name: 'Up',    dx:  0, dy: -1, mark: '↑', rot:   0 },
+  { name: 'Left',  dx: -1, dy:  0, mark: '←', rot: -90 },
+  { name: 'Down',  dx:  0, dy:  1, mark: '↓', rot: 180 },
+  { name: 'Right', dx:  1, dy:  0, mark: '→', rot:  90 },
+];
+const SPEEDS = [ // delay between ticks (ms), max steps per tick, hold at episode end (ms)
+  { delay: 1100, batch: 1,   hold: 1800 }, { delay: 600, batch: 1,  hold: 1300 },
+  { delay: 300,  batch: 1,   hold: 1000 }, { delay: 150, batch: 1,  hold: 700 },
+  { delay: 70,   batch: 1,   hold: 450 },  { delay: 30,  batch: 1,  hold: 220 },
+  { delay: 16,   batch: 4,   hold: 90 },   { delay: 16,  batch: 15, hold: 30 },
+  { delay: 16,   batch: 60,  hold: 0 },    { delay: 16,  batch: 5000, hold: 0 },
+];
+const ALGO_INFO = {
+  q: { label: 'Q-Learning', text: 'Off-policy: Q(s,a) ← Q(s,a) + α[r + γ·maxₐ′Q(s′,a′) − Q(s,a)]. Learns the value of acting greedily, even while it explores with ε-greedy.' },
+  sarsa: { label: 'SARSA', text: 'On-policy: Q(s,a) ← Q(s,a) + α[r + γ·Q(s′,a′) − Q(s,a)]. a′ is the ε-greedy action it really takes next, so the values include the cost of exploring.' },
+  td: { label: 'TD(0)', text: 'Prediction, not control: V(s) ← V(s) + α[r + γ·V(s′) − V(s)]. It estimates how good each cell is under a fixed behaviour policy (a uniformly random move), so the walk itself never improves and ε is not used. To see a route emerge from V, use a 9 × 9 maze with γ = 1 and α ≈ 0.1: at γ = 0.9 the values of a random walker are nearly flat far from the destination.' },
+};
+const MODE_NOTE = {
+  obstacle: 'Click an empty cell to add an obstacle, or an obstacle to remove it. Adding is capped by the Obstacles slider.',
+  start:    'Click any non-obstacle cell to move the start (red).',
+  goal:     'Click any non-obstacle cell to move the target (green).',
+  inspect:  'Click a cell to see its transitions and values. Right-click does this in any mode.',
+};
+
+/* ======================================================================
+ *  Maze model — the single grid shared by the GUI and the RL environment
+ * ==================================================================== */
+const S = {
+  n: 9,
+  walls: new Uint8Array(81),
+  start: { x: 0, y: 0 },
+  goal:  { x: 8, y: 8 },
+  mode: 'obstacle',
+  algo: 'q',
+  selected: null,
+  cells: [],
+};
+const idx = (x, y) => y * S.n + x;
+const xOf = (i) => i % S.n;
+const yOf = (i) => (i / S.n) | 0;
+const inBounds = (x, y) => x >= 0 && y >= 0 && x < S.n && y < S.n;
+const startIdx = () => idx(S.start.x, S.start.y);
+const goalIdx  = () => idx(S.goal.x, S.goal.y);
+const wallCount = () => { let c = 0; for (const v of S.walls) c += v; return c; };
+const at = (i) => '(' + xOf(i) + ',' + yOf(i) + ')';
+
+function transitions(x, y) {
+  return DIRS.map((d) => {
+    const nx = x + d.dx, ny = y + d.dy;
+    let status = 'ok';
+    if (!inBounds(nx, ny)) status = 'out';
+    else if (S.walls[idx(nx, ny)]) status = 'wall';
+    return { d, x: nx, y: ny, status };
+  });
+}
+
+/** Breadth-first search (from the Maze Solver): length of the shortest route, or -1. */
+function shortestSteps() {
+  const dist = new Int32Array(S.n * S.n).fill(-1), q = [startIdx()], g = goalIdx();
+  dist[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    if (c === g) return dist[c];
+    for (const t of transitions(xOf(c), yOf(c))) {
+      if (t.status !== 'ok') continue;
+      const nx = idx(t.x, t.y);
+      if (dist[nx] < 0) { dist[nx] = dist[c] + 1; q.push(nx); }
+    }
+  }
+  return -1;
+}
+const isSolvable = () => shortestSteps() >= 0;
+
+/* ======================================================================
+ *  Environment
+ * ==================================================================== */
+const Env = {
+  blocked(s, a) {
+    const x = xOf(s) + DIRS[a].dx, y = yOf(s) + DIRS[a].dy;
+    return !inBounds(x, y) || !!S.walls[idx(x, y)];
+  },
+  /** Actions the agent is allowed to choose in state s. */
+  actions(s, allowBump) {
+    const out = [];
+    for (let a = 0; a < 4; a++) if (allowBump || !this.blocked(s, a)) out.push(a);
+    return out;
+  },
+  step(s, a) {
+    if (this.blocked(s, a)) return { s2: s, r: REWARDS.wall, bumped: true, goal: false };
+    const s2 = idx(xOf(s) + DIRS[a].dx, yOf(s) + DIRS[a].dy);
+    const goal = s2 === goalIdx();
+    return { s2, r: goal ? REWARDS.goal : REWARDS.move, bumped: false, goal };
+  },
+};
+
+/* ======================================================================
+ *  Learning — no DOM access in this section
+ * ==================================================================== */
+function makeRng(seed) {                 // mulberry32, so a run can be replayed exactly
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class Trainer {
+  constructor(p, seed) {
+    this.p = p;                      // {algo, episodes, maxSteps, alpha, eps, gamma, allowBump}
+    this.seed = seed;
+    this.rng = makeRng(seed);
+    const N = S.n * S.n;
+    this.Q = new Float64Array(N * 4);
+    this.V = new Float64Array(N);
+    this.tries = new Uint32Array(N * 4);
+    this.visits = new Uint32Array(N);
+    this.history = [];               // one {reward, steps, success} per finished episode
+    this.successes = 0; this.explored = 0; this.exploited = 0;
+    this.totalReward = 0; this.best = -Infinity;
+    this.episode = 0; this.t = 0; this.R = 0; this.s = startIdx();
+    this.needsReset = true; this.finished = false;
+  }
+  pick(list) { return list[Math.floor(this.rng() * list.length)]; }
+  maxActions(s) {
+    const acts = Env.actions(s, this.p.allowBump);
+    let m = -Infinity;
+    for (const a of acts) m = Math.max(m, this.Q[s * 4 + a]);
+    return { m, ties: acts.filter((a) => this.Q[s * 4 + a] >= m - 1e-12), acts };
+  }
+  choose(s) {
+    if (this.p.algo === 'td') return { a: this.pick(Env.actions(s, this.p.allowBump)), kind: 'random' };
+    if (this.rng() < this.p.eps) return { a: this.pick(Env.actions(s, this.p.allowBump)), kind: 'explore' };
+    return { a: this.pick(this.maxActions(s).ties), kind: 'exploit' };
+  }
+  /** Environment reset only: learned values are left untouched. */
+  beginEpisode() {
+    this.episode++; this.t = 0; this.R = 0; this.s = startIdx();
+    this.visits[this.s]++;
+    this.next = this.p.algo === 'sarsa' ? this.choose(this.s) : null;
+    this.needsReset = false;
+  }
+  /** Take one action, learn from it, and describe what happened. */
+  step() {
+    if (this.finished) return null;
+    if (this.needsReset) this.beginEpisode();
+    const { algo, alpha, gamma, maxSteps } = this.p;
+    const s = this.s;
+    const { a, kind } = algo === 'sarsa' ? this.next : this.choose(s);
+    const out = Env.step(s, a);
+    this.t++;
+    const timeout = !out.goal && this.t >= maxSteps;
+    const r = out.r + (timeout ? REWARDS.timeout : 0);
+    const terminal = out.goal || timeout;
+    const s2 = out.s2;
+
+    let boot = 0, nextA = -1;
+    if (algo === 'sarsa') {
+      this.next = terminal ? null : this.choose(s2);
+      if (!terminal) { nextA = this.next.a; boot = this.Q[s2 * 4 + nextA]; }
+    } else if (!terminal) {
+      boot = algo === 'q' ? this.maxActions(s2).m : this.V[s2];
+    }
+    const table = algo === 'td' ? this.V : this.Q;
+    const k = algo === 'td' ? s : s * 4 + a;
+    const old = table[k];
+    table[k] = old + alpha * (r + gamma * boot - old);
+
+    this.tries[s * 4 + a]++;
+    this.visits[s2]++;
+    if (kind === 'exploit') this.exploited++; else this.explored++;
+    this.R += r;
+    this.s = s2;
+
+    const tr = { episode: this.episode, t: this.t, s, a, kind, r, s2, bumped: out.bumped, goal: out.goal,
+                 timeout, terminal, boot, nextA, old, value: table[k] };
+    if (terminal) {
+      this.history.push({ reward: this.R, steps: this.t, success: out.goal });
+      this.totalReward += this.R;
+      this.best = Math.max(this.best, this.R);
+      if (out.goal) this.successes++;
+      this.needsReset = true;
+      if (this.episode >= this.p.episodes) this.finished = true;
+    }
+    return tr;
+  }
+  /**
+   * Greedy action of the learned policy in s, or -1 if nothing is known there.
+   * Q-Learning / SARSA: argmax Q(s,a).
+   * TD(0) learns no action values, so the policy is derived with a one-step
+   * look-ahead through the maze's transition model: argmax r + γV(s′).
+   */
+  policy(s) {
+    if (S.walls[s] || s === goalIdx()) return -1;
+    let best = -1, bv = -Infinity, bt = -1;
+    for (const a of Env.actions(s, this.p.allowBump)) {
+      let v;
+      if (this.p.algo === 'td') {
+        const o = Env.step(s, a);
+        if (o.bumped) continue;                       // never part of a greedy route
+        if (!o.goal && !this.visits[o.s2]) continue;  // no estimate for that cell yet
+        v = o.r + (o.goal ? 0 : this.p.gamma * this.V[o.s2]);
+      } else {
+        v = this.Q[s * 4 + a];
+      }
+      const n = this.tries[s * 4 + a];
+      if (v > bv + 1e-12 || (v >= bv - 1e-12 && n > bt)) { bv = v; best = a; bt = n; }
+    }
+    if (this.p.algo !== 'td') {
+      let any = 0;
+      for (let a = 0; a < 4; a++) any += this.tries[s * 4 + a];
+      if (!any) return -1;
+    }
+    return best;
+  }
+  /** Follow the greedy policy from the start. */
+  route() {
+    let s = startIdx();
+    const path = [s], moves = [], seen = new Set(path), g = goalIdx();
+    while (s !== g) {
+      const a = this.policy(s);
+      if (a < 0) return { ok: false, path, moves, why: 'it has no estimate at ' + at(s) };
+      const o = Env.step(s, a);
+      if (seen.has(o.s2)) return { ok: false, path, moves, why: 'it ' + (o.bumped ? 'walks into a wall' : 'loops') + ' at ' + at(s) };
+      s = o.s2; seen.add(s); path.push(s); moves.push(a);
+    }
+    return { ok: true, path, moves };
+  }
+}
+
+/* ======================================================================
+ *  Rendering
+ * ==================================================================== */
+const $ = (q) => document.querySelector(q);
+const $$ = (q) => Array.from(document.querySelectorAll(q));
+const board = $('#board'), wrap = $('#wrap'), agentEl = $('#agent'), banner = $('#banner');
+const ARROW = ['50,2 69,28 31,28', '2,50 28,31 28,69', '50,98 31,72 69,72', '98,50 72,69 72,31'];
+const TPOS  = [[50, 23], [19, 54], [50, 85], [81, 54]];
+const BIG_ARROW = 'M50 20 L74 49 H59 V78 H41 V49 H26 Z';
+const SMALL_ARROW = 'M50 0 L64 15 H36 Z';
+
+const UI = {
+  phase: 'idle',        // idle | running | paused | done | route
+  trainer: null,
+  timer: null,
+  pendingReset: false,
+  agentAt: 0,
+  head: -1,
+  trail: new Set(),
+  routeCells: [],
+  chosen: null,         // {s, a}
+  last: null,
+  recent: [],
+  scale: { pos: 1, neg: 1 },
+};
+
+const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const signed = (v) => (v > 0 ? '+' : '') + fmt(v, Number.isInteger(v) ? 0 : 1);
+const compact = (v) => v === 0 ? '0' : fmt(v, Math.abs(v) >= 9.95 ? 0 : 1);
+
+function cellSVG() {
+  let h = '<svg viewBox="0 0 100 100" aria-hidden="true">';
+  h += '<polygon class="vd" points="50,5 95,50 50,95 5,50"/><text class="vt" x="50" y="57"></text>';
+  for (let a = 0; a < 4; a++) h += '<polygon class="qa" points="' + ARROW[a] + '"/>';
+  h += '<circle class="cd" cx="50" cy="50" r="3.5"/>';
+  for (let a = 0; a < 4; a++) h += '<text class="qt" x="' + TPOS[a][0] + '" y="' + TPOS[a][1] + '"></text>';
+  h += '<path class="pol" d=""/><path class="mv" d=""/></svg>';
+  return h;
+}
+
+function buildBoard() {
+  board.style.setProperty('--n', S.n);
+  board.classList.toggle('small-cells', S.n > 9);
+  board.innerHTML = '';
+  S.cells = [];
+  const frag = document.createDocumentFragment();
+  for (let y = 0; y < S.n; y++) {
+    for (let x = 0; x < S.n; x++) {
+      const el = document.createElement('div');
+      el.className = 'cell';
+      el.dataset.i = idx(x, y);
+      el.setAttribute('role', 'gridcell');
+      el.innerHTML = '<span class="tag"></span><span class="pos">(' + x + ',' + y + ')</span>' + cellSVG();
+      el.q = el.querySelectorAll('.qa');
+      el.qt = el.querySelectorAll('.qt');
+      el.vd = el.querySelector('.vd');
+      el.vt = el.querySelector('.vt');
+      el.pol = el.querySelector('.pol');
+      el.mv = el.querySelector('.mv');
+      frag.appendChild(el);
+      S.cells.push(el);
+    }
+  }
+  board.appendChild(frag);
+  refreshAllCells();
+  $('#mazeTitle').textContent = S.n + ' × ' + S.n + ' GridWorld';
+}
+function refreshCell(i) {
+  const el = S.cells[i];
+  const isStart = i === startIdx(), isGoal = i === goalIdx(), isWall = !!S.walls[i];
+  el.classList.toggle('wall', isWall);
+  el.classList.toggle('start', isStart);
+  el.classList.toggle('goal', isGoal);
+  el.querySelector('.tag').textContent = isStart ? 'S' : isGoal ? 'G' : '';
+  el.setAttribute('aria-label', '(' + xOf(i) + ', ' + yOf(i) + ')' +
+    (isStart ? ' start' : isGoal ? ' destination' : isWall ? ' obstacle' : ''));
+}
+function refreshAllCells() { for (let i = 0; i < S.cells.length; i++) refreshCell(i); }
+
+/* ---------- value overlay ---------- */
+function mix(a, b, t) { return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'; }
+function valueColor(v) {
+  if (v === 0) return '#e6e9ee';
+  const t = Math.sqrt(Math.min(1, Math.abs(v) / (v > 0 ? UI.scale.pos : UI.scale.neg)));
+  return v > 0 ? mix([225, 244, 230], [22, 150, 66], t) : mix([253, 232, 230], [224, 62, 62], t);
+}
+function updateScale() {
+  const tr = UI.trainer;
+  let pos = 1, neg = 1;
+  if (tr) for (const v of (tr.p.algo === 'td' ? tr.V : tr.Q)) { if (v > pos) pos = v; if (-v > neg) neg = -v; }
+  UI.scale = { pos, neg };
+  const unit = S.algo === 'td' ? 'V(s)' : 'Q(s,a)';
+  $('#scaleBox').innerHTML = '<span>' + unit + ' &nbsp;' + (neg > 1 ? fmt(-neg, 1) : '−') + '</span>' +
+    '<i style="background:linear-gradient(90deg,#e03e3e,#fde8e6 49%,#e6e9ee 50%,#e1f4e6 51%,#169642)"></i>' +
+    '<span>' + (pos > 1 ? '+' + pos.toFixed(1) : '+') + '</span><span>· grey = 0 / not learned · hover a cell for exact values</span>';
+}
+function paintCell(i) {
+  const el = S.cells[i];
+  if (S.walls[i] || i === goalIdx()) return;
+  const tr = UI.trainer, allow = $('#allowBump').checked;
+  if (S.algo === 'td') {
+    const v = tr ? tr.V[i] : 0;
+    el.vd.style.fill = valueColor(v);
+    el.vt.textContent = compact(v);
+  } else {
+    const acts = Env.actions(i, allow);
+    let max = -Infinity, min = Infinity;
+    for (const a of acts) {
+      const v = tr ? tr.Q[i * 4 + a] : 0;
+      max = Math.max(max, v); min = Math.min(min, v);
+    }
+    for (let a = 0; a < 4; a++) {
+      const v = tr ? tr.Q[i * 4 + a] : 0, blk = Env.blocked(i, a), masked = blk && !allow;
+      const p = el.q[a];
+      p.style.fill = masked ? '' : valueColor(v);
+      p.classList.toggle('blk', blk && !masked);
+      p.classList.toggle('masked', masked);
+      p.classList.toggle('best', !masked && max !== min && v >= max - 1e-12);
+      el.qt[a].textContent = masked ? '✕' : compact(v);
+    }
+  }
+  const ch = UI.chosen && UI.chosen.s === i ? UI.chosen.a : -1;
+  if (S.algo !== 'td') for (let a = 0; a < 4; a++) el.q[a].classList.toggle('chosen', a === ch);
+
+  const pa = tr && $('#showPol').checked ? tr.policy(i) : -1;
+  el.pol.setAttribute('d', pa >= 0 ? BIG_ARROW : '');
+  if (pa >= 0) el.pol.setAttribute('transform', 'rotate(' + DIRS[pa].rot + ' 50 50)');
+  // small edge arrow: the move just taken (TD) or the derived policy (TD)
+  const live = S.algo === 'td' && ch >= 0;
+  const edge = live ? ch : S.algo === 'td' ? pa : -1;
+  el.mv.setAttribute('class', 'mv' + (live ? ' live' : ' policy'));
+  el.mv.setAttribute('d', edge >= 0 ? SMALL_ARROW : '');
+  if (edge >= 0) el.mv.setAttribute('transform', 'rotate(' + DIRS[edge].rot + ' 50 50)');
+}
+function paintAll() {
+  updateScale();
+  for (let i = 0; i < S.cells.length; i++) paintCell(i);
+  paintHeat();
+}
+function paintHeat() {
+  const on = $('#showVisits').checked, tr = UI.trainer;
+  let max = 1;
+  if (on && tr) for (let i = 0; i < tr.visits.length; i++) if (i !== startIdx()) max = Math.max(max, tr.visits[i]);
+  for (let i = 0; i < S.cells.length; i++) {
+    const el = S.cells[i], v = on && tr ? tr.visits[i] : 0;
+    el.classList.toggle('heat', v > 0);
+    if (v) el.style.setProperty('--heat', (0.08 + 0.62 * Math.sqrt(Math.min(1, v / max))).toFixed(3));
+  }
+}
+function syncOverlay() {
+  const q = $('#showQ').checked, pol = $('#showPol').checked;
+  board.classList.toggle('show-q', q);
+  board.classList.toggle('show-pol', pol);
+  board.classList.toggle('overlay', q || pol);
+  board.classList.toggle('nums', $('#showNums').checked);
+  board.classList.toggle('kind-q', S.algo !== 'td');
+  board.classList.toggle('kind-v', S.algo === 'td');
+  $('#revealLabel').textContent = S.algo === 'td' ? 'Reveal State Values V(s)' : 'Reveal Q-Values';
+  $('#scaleBox').hidden = !q;
+}
+function paintRoute() {
+  for (const i of UI.routeCells) S.cells[i].classList.remove('path');
+  UI.routeCells = [];
+  if (!$('#showPol').checked || !UI.trainer) return;
+  const r = UI.trainer.route();
+  if (!r.ok) return;
+  UI.routeCells = r.path;
+  for (const i of r.path) S.cells[i].classList.add('path');
+}
+
+/* ---------- agent ---------- */
+function agentXY(i) {
+  const el = S.cells[i];
+  return { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2, w: el.offsetWidth };
+}
+function placeAgent(i, ms = 0) {
+  UI.agentAt = i;
+  const p = agentXY(i), d = Math.max(8, p.w * 0.36);
+  agentEl.style.transition = ms ? 'transform ' + ms + 'ms ease-in-out' : 'none';
+  agentEl.style.width = agentEl.style.height = d + 'px';
+  agentEl.style.transform = 'translate(' + (p.x - d / 2) + 'px,' + (p.y - d / 2) + 'px)';
+}
+function bumpAgent(s, a, ms) {
+  if (!agentEl.animate) return;
+  const w = S.cells[s].offsetWidth * 0.3, base = agentEl.style.transform;
+  agentEl.animate([{ transform: base }, { transform: base + ' translate(' + DIRS[a].dx * w + 'px,' + DIRS[a].dy * w + 'px)' },
+                   { transform: base }], { duration: ms });
+}
+function popReward(i, r) {
+  const live = $$('.pop');
+  if (live.length > 1) live.slice(0, -1).forEach((e) => e.remove());
+  const p = agentXY(i), el = document.createElement('span');
+  el.className = 'pop';
+  el.textContent = signed(r);
+  el.style.color = r > 0 ? '#146c2e' : r <= REWARDS.wall ? '#b42318' : '#475467';
+  el.style.left = p.x + 'px';
+  el.style.top = Math.max(20, p.y - p.w * 0.2) + 'px';
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+function showBanner(text, kind) { banner.textContent = text; banner.className = 'banner ' + kind; banner.hidden = false; }
+function hideBanner() { banner.hidden = true; }
+
+function clearTrail() {
+  for (const i of UI.trail) S.cells[i].classList.remove('visited');
+  UI.trail.clear();
+  if (UI.head >= 0) { S.cells[UI.head].classList.remove('head'); UI.head = -1; }
+  const c = UI.chosen;
+  UI.chosen = null;
+  if (c) paintCell(c.s);
+  S.cells[goalIdx()].classList.remove('flash');
+}
+function addTrail(i) { UI.trail.add(i); S.cells[i].classList.add('visited'); }
+function setHead(i) {
+  if (UI.head >= 0) S.cells[UI.head].classList.remove('head');
+  UI.head = i;
+  S.cells[i].classList.add('head');
+}
+
+/* ---------- text panels ---------- */
+function setMsg(text, kind = '') {
+  const m = $('#msg');
+  m.textContent = text;
+  m.className = 'msg' + (kind ? ' ' + kind : '');
+}
+function renderStats() {
+  const tr = UI.trainer, max = tr ? tr.p.episodes : readParams().episodes;
+  const done = tr ? tr.history.length : 0;
+  $('#stEp').textContent = (tr ? tr.episode : 0) + ' / ' + max;
+  $('#stStep').textContent = tr ? tr.t + ' / ' + tr.p.maxSteps : '–';
+  $('#stReward').textContent = tr ? signed(tr.R) : '–';
+  $('#stBest').textContent = done ? signed(tr.best) : '–';
+  $('#stAvg').textContent = done ? fmt(tr.totalReward / done, 1) : '–';
+  $('#stRate').textContent = done ? (100 * tr.successes / done).toFixed(1) + '%' : '–';
+  $('#stSucc').textContent = done ? tr.successes + ' / ' + done : '–';
+  $('#stExplore').textContent = tr ? tr.explored.toLocaleString('en-US') : '–';
+  $('#stExploit').textContent = tr ? tr.exploited.toLocaleString('en-US') : '–';
+  $('#stExploreLbl').textContent = S.algo === 'td' ? 'Random-policy actions' : 'Exploration actions';
+  $('#epBadge').textContent = 'Episode ' + (tr ? tr.episode : 0) + ' / ' + max;
+}
+function renderDecision() {
+  const t = UI.last, top = $('#decTop'), f = $('#formula'), chips = $('#chips');
+  if (!t) {
+    top.innerHTML = '<b>Current decision</b>';
+    f.innerHTML = '<span style="color:var(--muted)">Each move, its reward and the value update will appear here.</span>';
+    chips.innerHTML = '';
+    return;
+  }
+  const p = UI.trainer.p, d = DIRS[t.a];
+  const label = { explore: 'Exploration', exploit: 'Exploitation', random: 'Random policy' }[t.kind];
+  top.innerHTML = '<span class="tagk ' + t.kind + '">' + label + '</span><span>Episode ' + t.episode + ', step ' + t.t +
+    ': <b>' + at(t.s) + ' ' + d.mark + ' ' + d.name + '</b> → ' + at(t.s2) +
+    (t.bumped ? ' <span class="blocked">(blocked)</span>' : '') + (t.timeout ? ' <span class="blocked">(step limit)</span>' : '') +
+    '</span><span class="rw" style="color:' + (t.r > 0 ? '#146c2e' : t.r <= REWARDS.wall ? '#b42318' : '#475467') +
+    '">reward ' + signed(t.r) + '</span>';
+  const par = (v) => v < 0 ? '(' + fmt(v) + ')' : fmt(v);
+  const name = p.algo === 'td' ? 'V' + at(t.s) : 'Q(' + at(t.s) + ',' + d.mark + ')';
+  const future = t.terminal ? '' : ' + ' + p.gamma + ' × ' + par(t.boot);
+  const bootName = t.terminal ? 'terminal: no future value' :
+    p.algo === 'q' ? 'max Q at ' + at(t.s2) : p.algo === 'sarsa' ? 'Q(' + at(t.s2) + ',' + DIRS[t.nextA].mark + '), the next move' : 'V' + at(t.s2);
+  f.innerHTML = '<code>' + name + ' = ' + fmt(t.old) + ' + ' + p.alpha + ' × [' + par(t.r) + future + ' − ' + par(t.old) +
+    '] = <b>' + fmt(t.value) + '</b></code> <small style="color:var(--muted)">' + bootName + '</small>';
+  chips.innerHTML = UI.recent.map((c) => '<span class="chip" style="color:' +
+    (c.r > 0 ? '#146c2e' : c.r <= REWARDS.wall ? '#b42318' : '#475467') + '">' + DIRS[c.a].mark + ' ' + signed(c.r) + '</span>').join('');
+}
+
+/* ---------- chart ---------- */
+function drawChart() {
+  const cv = $('#chart'), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d');
+  c.scale(dpr, dpr);
+  c.font = '11px system-ui, sans-serif';
+  const hist = UI.trainer ? UI.trainer.history : [];
+  const L = 44, R = 8, T = 8, B = 20, pw = w - L - R, ph = h - T - B;
+  if (!hist.length) {
+    c.fillStyle = '#667085'; c.textAlign = 'center';
+    c.fillText('The curve builds up as episodes finish.', w / 2, h / 2);
+    return;
+  }
+  let lo = 0, hi = REWARDS.goal;
+  for (const e of hist) { lo = Math.min(lo, e.reward); hi = Math.max(hi, e.reward); }
+  const total = UI.trainer.p.episodes;
+  const X = (i) => L + (total > 1 ? i / (total - 1) : 0) * pw;
+  const Y = (v) => T + (hi - v) / (hi - lo) * ph;
+  c.strokeStyle = '#e4e7ec'; c.fillStyle = '#667085'; c.textAlign = 'right';
+  for (const v of [hi, 0, lo]) {
+    c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(w - R, Y(v)); c.stroke();
+    if (v !== 0 || (Y(0) - T > 14 && T + ph - Y(0) > 14)) c.fillText(Math.round(v), L - 6, Y(v) + 4);
+  }
+  c.textAlign = 'left'; c.fillText('1', L, h - 5);
+  c.textAlign = 'right'; c.fillText('episode ' + total, w - R, h - 5);
+  hist.forEach((e, i) => {
+    c.fillStyle = e.success ? 'rgba(46,155,74,.55)' : 'rgba(229,57,53,.6)';
+    c.fillRect(X(i) - 1.25, Y(e.reward) - 1.25, 2.5, 2.5);
+  });
+  c.strokeStyle = '#1d2433'; c.lineWidth = 1.8; c.beginPath();
+  let sum = 0;
+  for (let i = 0; i < hist.length; i++) {
+    sum += hist[i].reward;
+    if (i >= 20) sum -= hist[i - 20].reward;
+    const y = Y(sum / Math.min(i + 1, 20));
+    i ? c.lineTo(X(i), y) : c.moveTo(X(i), y);
+  }
+  c.stroke();
+}
+
+/* ---------- inspector and tooltip ---------- */
+function renderSelection() {
+  for (const el of S.cells) {
+    el.classList.remove('sel', 'nb-ok', 'nb-bad');
+    el.removeAttribute('data-act');
+  }
+  if (S.selected == null) return;
+  S.cells[S.selected].classList.add('sel');
+  for (const t of transitions(xOf(S.selected), yOf(S.selected))) {
+    if (t.status === 'out') continue;
+    const el = S.cells[idx(t.x, t.y)];
+    el.classList.add(t.status === 'ok' ? 'nb-ok' : 'nb-bad');
+    el.dataset.act = t.d.mark;
+  }
+}
+function renderInspect() {
+  const box = $('#inspect');
+  if (S.selected == null) {
+    box.innerHTML = '<h3>Inspect a cell</h3><p>Right-click a cell (or click it while training) to see where each action leads, its reward and what the agent has learned there.</p>';
+    return;
+  }
+  const i = S.selected, tr = UI.trainer, allow = $('#allowBump').checked;
+  const role = i === startIdx() ? 'start' : i === goalIdx() ? 'destination' : S.walls[i] ? 'obstacle' : '';
+  let html = '<h3>State s = (' + xOf(i) + ', ' + yOf(i) + ')' + (role ? ' · ' + role : '') + '</h3>';
+  if (S.walls[i] || i === goalIdx()) {
+    html += '<p>' + (S.walls[i] ? 'Obstacles are not states.' : 'The destination is terminal: no actions or values.') + '</p>';
+  } else {
+    const td = S.algo === 'td';
+    if (td) html += '<p><b>V(s) = ' + fmt(tr ? tr.V[i] : 0) + '</b> · visited ' + (tr ? tr.visits[i] : 0) + ' times</p>';
+    html += '<table class="tf"><thead><tr><th>Action</th><th>Result</th><th>r</th>' + (td ? '' : '<th>Q</th>') + '<th>Tries</th></tr></thead><tbody>';
+    for (let a = 0; a < 4; a++) {
+      const o = Env.step(i, a), masked = o.bumped && !allow;
+      html += '<tr><td>' + DIRS[a].mark + ' ' + DIRS[a].name + '</td><td>' +
+        (o.bumped ? '<span class="blocked">' + (masked ? 'not allowed' : 'blocked') + '</span>' : '<span class="okc">' + at(o.s2) + '</span>') +
+        '</td><td class="num">' + (masked ? '–' : signed(o.r)) + '</td>' +
+        (td ? '' : '<td class="num">' + (masked ? '–' : fmt(tr ? tr.Q[i * 4 + a] : 0)) + '</td>') +
+        '<td class="num">' + (tr ? tr.tries[i * 4 + a] : 0) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+  }
+  box.innerHTML = html;
+}
+const tip = $('#tip');
+let tipAt = null;   // {i, a, x, y}
+function renderTip() {
+  if (!tipAt || S.walls[tipAt.i] || tipAt.i === goalIdx() || !$('#showQ').checked) { tip.hidden = true; return; }
+  const { i, a, x, y } = tipAt, tr = UI.trainer, allow = $('#allowBump').checked;
+  let h = '<b>State ' + at(i) + '</b> · visits ' + (tr ? tr.visits[i] : 0) + '<br>';
+  if (S.algo === 'td') {
+    h += 'V(s) = ' + fmt(tr ? tr.V[i] : 0, 3);
+  } else {
+    h += [0, 3, 2, 1].map((k) => {
+      const line = DIRS[k].mark + ' ' + DIRS[k].name + ': ' + (Env.blocked(i, k) && !allow ? 'not allowed'
+        : fmt(tr ? tr.Q[i * 4 + k] : 0, 3) + (Env.blocked(i, k) ? ' (blocked)' : '') + ' · ' + (tr ? tr.tries[i * 4 + k] : 0) + '×');
+      return k === a ? '<span class="hl">' + line + '</span>' : line;
+    }).join('<br>');
+  }
+  tip.innerHTML = h;
+  tip.hidden = false;
+  tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = (y + 16 + tip.offsetHeight > window.innerHeight ? y - tip.offsetHeight - 10 : y + 16) + 'px';
+}
+
+/* ======================================================================
+ *  Training controller / animation (setTimeout driven, never blocks)
+ * ==================================================================== */
+const speed = () => SPEEDS[+$('#speed').value - 1];
+function stopTimer() { clearTimeout(UI.timer); UI.timer = null; }
+function schedule(fn, ms) { stopTimer(); UI.timer = setTimeout(fn, ms); }
+
+function num(id, lo, hi, dflt) {
+  const v = Math.round(+$(id).value);
+  return Number.isFinite(v) && v >= lo ? Math.min(v, hi) : dflt;
+}
+function readParams() {
+  return {
+    algo: S.algo,
+    episodes: num('#episodes', 1, 20000, 500),
+    maxSteps: num('#maxSteps', 1, 20000, S.n === 9 ? 200 : 800),
+    alpha: +$('#alpha').value,
+    eps: +$('#eps').value,
+    gamma: +$('#gamma').value,
+    allowBump: $('#allowBump').checked,
+  };
+}
+
+function setPhase(phase) {
+  UI.phase = phase;
+  const idle = phase === 'idle';
+  for (const id of ['#fsAgent', '#fsParams', '#fsMaze', '#fsMode']) $(id).disabled = !idle;
+  $('#startBtn').disabled = !idle;
+  $('#pauseBtn').disabled = !(phase === 'running' || phase === 'paused');
+  $('#pauseBtn').textContent = phase === 'paused' ? '⏵ Resume' : '⏸ Pause';
+  $('#replayBtn').disabled = idle;
+  $('#routeBtn').disabled = !(phase === 'done' && UI.trainer.route().ok);
+}
+
+function startTraining(seed) {
+  const p = readParams();
+  $('#episodes').value = p.episodes;
+  $('#maxSteps').value = p.maxSteps;
+  if (!Env.actions(startIdx(), p.allowBump).length) {
+    setMsg('The start is walled in and bumping is switched off, so the agent has no possible action. Remove an obstacle next to it.', 'warn');
+    return;
+  }
+  clearAll();
+  UI.trainer = new Trainer(p, seed === undefined ? (Math.random() * 2 ** 32) >>> 0 : seed);
+  UI.trainer.beginEpisode();
+  $('#showPol').checked = false;
+  syncOverlay(); paintAll(); renderStats(); renderDecision(); renderInspect(); drawChart();
+  placeAgent(startIdx()); setHead(startIdx()); addTrail(startIdx());
+  setPhase('running');
+  showMazeIfStacked();
+  setMsg('Episode 1 begins. Training with ' + ALGO_INFO[p.algo].label + ' (run seed ' + UI.trainer.seed + ').' +
+    (isSolvable() ? '' : ' The destination is unreachable, so every episode will hit the step limit.'),
+    isSolvable() ? '' : 'warn');
+  schedule(tick, Math.max(400, speed().delay));
+}
+
+/** On narrow screens the controls sit below the maze, so bring the maze back into view. */
+function showMazeIfStacked() {
+  if (window.matchMedia('(max-width:860px)').matches) $('.maze-head').scrollIntoView({ block: 'start' });
+}
+
+function beginNextEpisodeVisual() {
+  const tr = UI.trainer;
+  hideBanner();
+  clearTrail();
+  tr.beginEpisode();
+  placeAgent(startIdx());                       // a reset, not a move: jump straight back
+  if (agentEl.animate) agentEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+  setHead(startIdx()); addTrail(startIdx());
+  renderStats();
+}
+
+function tick() {
+  if (UI.phase !== 'running') return;
+  const tr = UI.trainer, sp = speed();
+  if (UI.pendingReset) {
+    UI.pendingReset = false;
+    beginNextEpisodeVisual();
+    if (sp.batch === 1) {                       // let the viewer see the agent back at the start
+      setMsg('Episode ' + tr.episode + ' begins. Learned values carry over.');
+      schedule(tick, sp.delay);
+      return;
+    }
+  }
+
+  // Run up to `batch` real steps, never past the end of an episode, so every episode is drawn.
+  const dirty = new Set();
+  let t = null;
+  const prev = UI.chosen;
+  for (let k = 0; k < sp.batch; k++) {
+    t = tr.step();
+    dirty.add(t.s);
+    addTrail(t.s2);
+    UI.recent.unshift({ a: t.a, r: t.r });
+    if (UI.recent.length > 12) UI.recent.pop();
+    if (t.terminal) break;
+  }
+  UI.last = t;
+  UI.chosen = { s: t.s, a: t.a };
+  if (prev) dirty.add(prev.s);
+
+  const old = UI.scale;
+  updateScale();
+  const rescaled = Math.abs(UI.scale.pos - old.pos) > old.pos * 0.03 || Math.abs(UI.scale.neg - old.neg) > old.neg * 0.03;
+  if (rescaled || $('#showPol').checked) for (let i = 0; i < S.cells.length; i++) paintCell(i);
+  else { UI.scale = old; for (const i of dirty) paintCell(i); }
+  if ($('#showVisits').checked) paintHeat();
+  if ($('#showPol').checked) paintRoute();
+
+  const move = sp.batch === 1 ? Math.min(280, Math.round(sp.delay * 0.7)) : 0;
+  if (t.bumped) { placeAgent(t.s); bumpAgent(t.s, t.a, Math.max(80, move)); }
+  else placeAgent(t.s2, move);
+  setHead(t.s2);
+  if (+$('#speed').value <= 5) popReward(t.s2, t.r);
+  renderStats(); renderDecision(); renderInspect(); renderTip();
+
+  if (t.terminal) {
+    const e = tr.history[tr.history.length - 1];
+    const text = 'Episode ' + t.episode + (e.success ? ' ✓ reached the destination' : ' ✗ hit the step limit') +
+      ' · ' + e.steps + ' steps · total reward ' + signed(e.reward);
+    paintAll();
+    drawChart();
+    if (e.success) S.cells[goalIdx()].classList.add('flash');
+    setMsg(text, e.success ? 'ok' : 'warn');
+    if (tr.finished) { finishTraining(); return; }
+    if (sp.hold >= 200) showBanner(text + ' → back to start', e.success ? 'ok' : 'bad');
+    UI.pendingReset = true;
+    schedule(tick, Math.max(sp.delay, sp.hold));
+    return;
+  }
+  schedule(tick, sp.delay);
+}
+
+function finishTraining() {
+  stopTimer();
+  hideBanner();
+  const tr = UI.trainer;
+  clearTrail();
+  placeAgent(startIdx());
+  $('#showPol').checked = true;
+  syncOverlay(); paintAll(); paintRoute(); drawChart(); renderStats();
+  setPhase('done');
+  const r = tr.route(), best = shortestSteps();
+  const how = tr.p.algo === 'td' ? 'Policy derived from V(s) by one-step look-ahead (TD(0) learned no actions). ' : '';
+  if (r.ok) {
+    setMsg('Training complete. ' + how + 'The final greedy route (yellow) takes ' + r.moves.length + ' steps; the shortest possible is ' + best + '.', 'ok');
+    showBanner('Training complete · final learned policy', 'ok');
+  } else {
+    setMsg('Training complete, but there is no greedy route to the destination yet: ' + r.why + '. ' + how +
+      (best < 0 ? 'The maze is unsolvable.' : tr.p.algo === 'td' ? 'This is common for TD(0): it only evaluates a random walk. Try γ = 1 with α ≈ 0.1 on a 9 × 9 maze.' : 'Reset and try more episodes or a higher step limit.'), 'warn');
+    showBanner('Training complete · no route yet', 'bad');
+  }
+  UI.timer = setTimeout(hideBanner, 2500);
+}
+
+function togglePause() {
+  if (UI.phase === 'running') {
+    stopTimer(); setPhase('paused');
+    setMsg('Paused. Hover or click cells to inspect what has been learned.');
+  } else if (UI.phase === 'paused') {
+    setPhase('running');
+    tick();
+  }
+}
+
+function replayRoute() {
+  const r = UI.trainer.route();
+  if (UI.phase !== 'done' || !r.ok) return;
+  setPhase('route');
+  showMazeIfStacked();
+  $('#showPol').checked = true;
+  syncOverlay(); clearTrail(); paintAll(); paintRoute();
+  placeAgent(startIdx());
+  setMsg('Replaying the learned route: greedy moves only, no exploration and no learning.');
+  let k = 0, total = 0;
+  const next = () => {
+    if (k >= r.moves.length) {
+      S.cells[goalIdx()].classList.add('flash');
+      setPhase('done');
+      setMsg('Learned route replayed: ' + r.moves.length + ' steps, total reward ' + signed(total) + ' (shortest possible: ' + shortestSteps() + ' steps).', 'ok');
+      return;
+    }
+    const delay = Math.min(450, Math.max(90, speed().delay));
+    const a = r.moves[k], o = Env.step(r.path[k], a);
+    UI.chosen = { s: r.path[k], a };
+    paintCell(r.path[k]);
+    if (k) paintCell(r.path[k - 1]), S.cells[r.path[k - 1]].querySelectorAll('.chosen').forEach((e) => e.classList.remove('chosen'));
+    placeAgent(o.s2, Math.round(delay * 0.7));
+    setHead(o.s2);
+    popReward(o.s2, o.r);
+    total += o.r; k++;
+    schedule(next, delay);
+  };
+  schedule(next, 350);
+}
+
+/** Discard the experiment's on-screen and learned state (the maze is kept). */
+function clearAll() {
+  stopTimer();
+  hideBanner();
+  if (S.cells.length) clearTrail();
+  for (const i of UI.routeCells) if (S.cells[i]) S.cells[i].classList.remove('path');
+  UI.routeCells = [];
+  UI.trainer = null; UI.last = null; UI.recent = []; UI.chosen = null; UI.pendingReset = false;
+  $$('.pop').forEach((e) => e.remove());
+}
+function resetExperiment() {
+  clearAll();
+  $('#showPol').checked = false;
+  setPhase('idle');
+  syncOverlay(); paintAll(); renderStats(); renderDecision(); renderInspect(); renderSelection(); drawChart();
+  placeAgent(startIdx());
+  describeIdle();
+}
+
+/* ======================================================================
+ *  Maze editing (from the Maze Solver)
+ * ==================================================================== */
+function updatePlaced() {
+  const placed = wallCount(), limit = +$('#limit').value;
+  $('#placedNote').textContent = placed + ' placed · limit ' + limit +
+    (placed >= limit ? ' (reached – raise the slider to add more)' : '');
+}
+function describeIdle() {
+  const ok = isSolvable(), b = $('#badge');
+  b.textContent = ok ? '✓ Solvable' : '✗ Unsolvable';
+  b.className = 'badge ' + (ok ? 'ok' : 'bad');
+  if (ok) setMsg('Ready. Set up the agent and press Start Training.');
+  else setMsg('No route exists from the start to the destination. You can still train to watch every episode fail, or remove obstacles.', 'warn');
+}
+function afterEdit() { refreshAllCells(); updatePlaced(); resetExperiment(); }
+
+function randomize() {
+  const total = S.n * S.n, s = startIdx(), g = goalIdx();
+  const limit = Math.min(+$('#limit').value, total - 2);
+  const free = [];
+  for (let i = 0; i < total; i++) if (i !== s && i !== g) free.push(i);
+  const wantSolvable = $('#guarantee').checked;
+  const attempts = wantSolvable ? 300 : 1;
+  let solvedOk = false;
+  for (let a = 0; a < attempts; a++) {
+    S.walls.fill(0);
+    for (let k = 0; k < limit; k++) {
+      const j = k + Math.floor(Math.random() * (free.length - k));
+      [free[k], free[j]] = [free[j], free[k]];
+      S.walls[free[k]] = 1;
+    }
+    if (!wantSolvable || isSolvable()) { solvedOk = true; break; }
+  }
+  afterEdit();
+  if (wantSolvable && !solvedOk) {
+    setMsg('Could not find a solvable layout with ' + limit + ' obstacles in 300 tries. Lower the obstacle count.', 'warn');
+  }
+}
+function setSize(n) {
+  clearAll();
+  S.n = n;
+  S.walls = new Uint8Array(n * n);
+  S.start = { x: 0, y: 0 };
+  S.goal  = { x: n - 1, y: n - 1 };
+  S.selected = null;
+  $('#limit').max = n * n - 2;
+  $('#limit').value = n === 9 ? 20 : 80;
+  $('#limitVal').textContent = $('#limit').value;
+  $('#maxSteps').value = n === 9 ? 200 : 800;
+  buildBoard();
+  randomize();
+}
+function inspectCell(i) { S.selected = i; renderSelection(); renderInspect(); }
+
+function handleCellClick(i) {
+  if (UI.phase !== 'idle' || S.mode === 'inspect') { inspectCell(i); return; }
+  const isStart = i === startIdx(), isGoal = i === goalIdx();
+  if (S.mode === 'obstacle') {
+    if (isStart || isGoal) { setMsg('The ' + (isStart ? 'start' : 'destination') + ' cell cannot be an obstacle.', 'warn'); return; }
+    if (S.walls[i]) {
+      S.walls[i] = 0;
+    } else {
+      if (wallCount() >= +$('#limit').value) {
+        setMsg('Obstacle limit reached (' + $('#limit').value + '). Raise the Obstacles slider or remove one first.', 'warn');
+        return;
+      }
+      S.walls[i] = 1;
+    }
+  } else {
+    const key = S.mode;
+    if (i === (key === 'start' ? goalIdx() : startIdx())) { setMsg('Start and destination must be different cells.', 'warn'); return; }
+    S.walls[i] = 0;                       // placing on an obstacle clears it
+    S[key] = { x: xOf(i), y: yOf(i) };
+  }
+  afterEdit();
+}
+
+/* ======================================================================
+ *  Wiring
+ * ==================================================================== */
+board.addEventListener('click', (e) => {
+  const el = e.target.closest('.cell');
+  if (el) handleCellClick(+el.dataset.i);
+});
+board.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('.cell');
+  if (!el) return;
+  e.preventDefault();
+  inspectCell(+el.dataset.i);
+});
+board.addEventListener('mousemove', (e) => {
+  const el = e.target.closest('.cell');
+  if (!el) return;
+  const b = el.getBoundingClientRect();
+  const dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+  const a = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 3) : (dy < 0 ? 0 : 2);
+  tipAt = { i: +el.dataset.i, a, x: e.clientX, y: e.clientY };
+  renderTip();
+});
+board.addEventListener('mouseleave', () => { tipAt = null; tip.hidden = true; });
+
+$$('input[name=size]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setSize(+r.value); }));
+$$('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+  if (!r.checked) return;
+  S.mode = r.value;
+  $('#modeNote').textContent = MODE_NOTE[S.mode];
+}));
+$$('input[name=algo]').forEach((r) => r.addEventListener('change', () => {
+  if (!r.checked) return;
+  S.algo = r.value;
+  syncAlgoUI();
+  resetExperiment();
+}));
+for (const id of ['alpha', 'eps', 'gamma'])
+  $('#' + id).addEventListener('input', (e) => { $('#' + id + 'Val').textContent = (+e.target.value).toFixed(2); });
+$('#episodes').addEventListener('input', renderStats);
+$('#allowBump').addEventListener('change', resetExperiment);
+$('#limit').addEventListener('input', (e) => { $('#limitVal').textContent = e.target.value; updatePlaced(); });
+$('#speed').addEventListener('input', syncSpeed);
+$('#showPos').addEventListener('change', (e) => { document.body.classList.toggle('hide-pos', !e.target.checked); });
+$('#showVisits').addEventListener('change', paintHeat);
+$('#showQ').addEventListener('change', () => { syncOverlay(); renderTip(); });
+$('#showNums').addEventListener('change', syncOverlay);
+$('#showPol').addEventListener('change', () => { syncOverlay(); paintAll(); paintRoute(); });
+$('#randBtn').addEventListener('click', randomize);
+$('#clearBtn').addEventListener('click', () => { S.walls.fill(0); afterEdit(); });
+$('#startBtn').addEventListener('click', () => startTraining());
+$('#pauseBtn').addEventListener('click', togglePause);
+$('#resetBtn').addEventListener('click', resetExperiment);
+$('#replayBtn').addEventListener('click', () => { if (UI.trainer) startTraining(UI.trainer.seed); });
+$('#routeBtn').addEventListener('click', replayRoute);
+new ResizeObserver(() => { if (S.cells.length) placeAgent(UI.agentAt); drawChart(); }).observe(wrap);
+
+function syncSpeed() {
+  const v = +$('#speed').value, sp = speed();
+  $('#speedVal').textContent = v;
+  $('#speedNote').textContent = sp.batch === 1
+    ? 'One decision every ' + sp.delay + ' ms.'
+    : sp.batch >= 5000 ? 'One whole episode per frame: the full route of every episode is still drawn.'
+    : 'Up to ' + sp.batch + ' steps per frame.';
+}
+function syncAlgoUI() {
+  $('#algoNote').textContent = ALGO_INFO[S.algo].text;
+  const td = S.algo === 'td';
+  $('#eps').disabled = td;
+  $('#epsRow').style.opacity = td ? 0.45 : 1;
+}
+
+/* ---------- init ---------- */
+$('#rewardRows').innerHTML = [['Reach destination', REWARDS.goal], ['Normal movement', REWARDS.move],
+  ['Hit wall or obstacle', REWARDS.wall], ['Exceed step limit (extra)', REWARDS.timeout]]
+  .map(([k, v]) => '<tr><td>' + k + '</td><td class="num">' + signed(v) + '</td></tr>').join('');
+syncAlgoUI();
+syncSpeed();
+$('#modeNote').textContent = MODE_NOTE[S.mode];
+setSize(9);
+
+/* test hook (harmless in the browser) */
+window.__rl = { S, UI, Env, Trainer, REWARDS, setSize, randomize, shortestSteps, startTraining, resetExperiment };
+})();
+</script>
+</body>
+</html>
