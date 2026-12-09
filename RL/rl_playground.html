@@ -185,6 +185,16 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .tagk.explore{background:#fff1d6;color:#8a5200}
 .tagk.exploit{background:#e3edfc;color:#17468f}
 .tagk.random,.tagk.greedy{background:#efe7fd;color:#5521b5}
+.tagk.top{background:#e3edfc;color:#17468f}
+.tagk.other,.tagk.flat{background:#fff1d6;color:#8a5200}
+.group{margin:8px 0 0;font-size:11.5px;font-weight:700;color:var(--muted)}
+.box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.box-head h3{margin:0}
+.box-head .btn{padding:3px 10px;font-size:12.5px}
+.scroll-x{overflow-x:auto}
+.cmp th,.cmp td{white-space:nowrap}
+.cmp small{color:var(--muted)}
+.swatch{display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:6px}
 .rw{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
 .formula{margin:8px 0;overflow-x:auto;white-space:nowrap}
 .chips{display:flex;gap:4px;overflow:hidden;height:21px}
@@ -226,8 +236,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 
     <fieldset id="fsAgent">
       <legend>Agent type</legend>
+      <div class="group">Value-based</div>
       <label class="opt"><input type="radio" name="algo" value="q" checked> Q-Learning <small>(off-policy control)</small></label>
       <label class="opt"><input type="radio" name="algo" value="sarsa"> SARSA <small>(on-policy control)</small></label>
+      <div class="group">Policy-based</div>
+      <label class="opt"><input type="radio" name="algo" value="pg"> Policy Search <small>(REINFORCE)</small></label>
+      <div class="group">Prediction only</div>
       <label class="opt"><input type="radio" name="algo" value="td"> TD(0) <small>(state-value prediction)</small></label>
       <p class="note" id="algoNote"></p>
     </fieldset>
@@ -238,12 +252,17 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
         <input id="episodes" type="number" min="1" max="20000" step="1" value="500"></div>
       <div class="row"><label for="maxSteps" title="An episode that reaches this many steps ends as a failure">Step limit</label>
         <input id="maxSteps" type="number" min="1" max="20000" step="1" value="200"></div>
-      <div class="row"><label for="alpha">Learning rate α</label>
+      <div class="row"><label for="alpha" id="alphaLbl">Learning rate α</label>
         <input id="alpha" type="range" min="0.01" max="1" step="0.01" value="0.5"><span class="val" id="alphaVal">0.50</span></div>
       <div class="row" id="epsRow"><label for="eps">Epsilon ε</label>
         <input id="eps" type="range" min="0" max="1" step="0.01" value="0.1"><span class="val" id="epsVal">0.10</span></div>
       <div class="row"><label for="gamma">Discount γ</label>
         <input id="gamma" type="range" min="0" max="1" step="0.01" value="0.9"><span class="val" id="gammaVal">0.90</span></div>
+      <div id="pgRows">
+        <div class="row"><label for="entropy" title="Rewards the policy for staying spread out, so it does not lock in too early">Entropy bonus</label>
+          <input id="entropy" type="range" min="0" max="5" step="0.1" value="1"><span class="val" id="entropyVal">1.0</span></div>
+        <label class="opt"><input type="checkbox" id="baseline" checked> <span>Learned baseline b(s) <small>(reduces noise)</small></span></label>
+      </div>
       <label class="opt"><input type="checkbox" id="allowBump" checked> <span>Agent may bump into walls <small>(stays put)</small></span></label>
     </fieldset>
 
@@ -352,7 +371,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
       <div class="stat"><b id="stRate">–</b><span>Success rate</span></div>
       <div class="stat"><b id="stSucc">–</b><span>Successful episodes</span></div>
       <div class="stat"><b id="stExplore">–</b><span id="stExploreLbl">Exploration actions</span></div>
-      <div class="stat"><b id="stExploit">–</b><span>Exploitation actions</span></div>
+      <div class="stat"><b id="stExploit">–</b><span id="stExploitLbl">Exploitation actions</span></div>
     </div>
 
     <div class="chart-box">
@@ -362,6 +381,20 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
         <span><i style="background:#2e9b4a"></i>Reached destination</span>
         <span><i style="background:#e53935"></i>Hit step limit</span>
         <span><i style="background:#1d2433"></i>Average of last 20</span>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="box-head"><h3>Compare agents on this maze</h3>
+        <button class="btn" id="cmpClear" type="button">Clear comparison</button></div>
+      <p class="note" id="cmpEmpty" style="margin:0">Finish a Q-Learning, SARSA or Policy Search run, press Reset, pick another of the three and train again. The latest run of each is kept here until the maze changes.</p>
+      <div id="cmpBody">
+        <canvas id="cmpChart" aria-label="Average reward of the last 20 episodes, per agent"></canvas>
+        <p class="note" style="margin:2px 0 4px">Average reward of the last 20 episodes. TD(0) is left out because it only predicts and never tries to improve.</p>
+        <div class="scroll-x"><table class="tf cmp">
+          <thead><tr><th>Agent</th><th title="First episode after which at least 18 of the last 20 episodes succeeded">Reliable from</th><th>Success</th><th title="Average over the last 50 episodes">Late reward</th><th>Total steps</th><th>Route</th></tr></thead>
+          <tbody id="cmpRows"></tbody>
+        </table></div>
       </div>
     </div>
 
@@ -406,7 +439,21 @@ const SPEEDS = [ // delay between ticks (ms), max steps per tick, hold at episod
   { delay: 16,   batch: 4,   hold: 90 },   { delay: 16,  batch: 15, hold: 30 },
   { delay: 16,   batch: 60,  hold: 0 },    { delay: 16,  batch: 5000, hold: 0 },
 ];
+const BASELINE_RATE = 0.5;   // step size of the REINFORCE baseline b(s)
+// The learning-rate slider means different things per agent, so each keeps its own range and value.
+const ALPHA = {
+  q:     { min: 0.01,  max: 1,    step: 0.01,  value: 0.5,   digits: 2 },
+  sarsa: { min: 0.01,  max: 1,    step: 0.01,  value: 0.5,   digits: 2 },
+  td:    { min: 0.01,  max: 1,    step: 0.01,  value: 0.5,   digits: 2 },
+  pg:    { min: 0.001, max: 0.05, step: 0.001, value: 0.005, digits: 3 },
+};
+const SERIES = { // comparison chart: colour plus dash pattern, so colour is not the only cue
+  q:     { color: '#2a6fdb', dash: [] },
+  sarsa: { color: '#e8710a', dash: [7, 3] },
+  pg:    { color: '#12946b', dash: [2, 2] },
+};
 const ALGO_INFO = {
+  pg: { label: 'Policy Search', text: 'Policy-based: learns the policy itself, π(a|s) = softmax(θ(s,·)), with no Q-values. After each episode, REINFORCE moves θ(s,a) by α·(G − b(s))·∇log π(a|s), where G is the return actually collected. Exploration comes from sampling π, so ε is not used. It needs a much smaller α than Q-Learning. On 18 × 18, try γ = 0.99, α = 0.002 and entropy bonus 3.' },
   q: { label: 'Q-Learning', text: 'Off-policy: Q(s,a) ← Q(s,a) + α[r + γ·maxₐ′Q(s′,a′) − Q(s,a)]. Learns the value of acting greedily, even while it explores with ε-greedy.' },
   sarsa: { label: 'SARSA', text: 'On-policy: Q(s,a) ← Q(s,a) + α[r + γ·Q(s′,a′) − Q(s,a)]. a′ is the ε-greedy action it really takes next, so the values include the cost of exploring.' },
   td: { label: 'TD(0)', text: 'Prediction, not control: V(s) ← V(s) + α[r + γ·V(s′) − V(s)]. It estimates how good each cell is under a fixed behaviour policy (a uniformly random move), so the walk itself never improves and ε is not used. To see a route emerge from V, use a 9 × 9 maze with γ = 1 and α ≈ 0.1: at γ = 0.9 the values of a random walker are nearly flat far from the destination.' },
@@ -511,6 +558,9 @@ class Trainer {
     const N = S.n * S.n;
     this.Q = new Float64Array(N * 4);
     this.V = new Float64Array(N);
+    this.theta = new Float64Array(N * 4);   // policy parameters (Policy Search)
+    this.b = new Float64Array(N);           // baseline (Policy Search)
+    this.traj = [];                         // this episode's (s, a, r)
     this.tries = new Uint32Array(N * 4);
     this.visits = new Uint32Array(N);
     this.history = [];               // one {reward, steps, success} per finished episode
@@ -526,7 +576,56 @@ class Trainer {
     for (const a of acts) m = Math.max(m, this.Q[s * 4 + a]);
     return { m, ties: acts.filter((a) => this.Q[s * 4 + a] >= m - 1e-12), acts };
   }
+  /** Softmax policy π(·|s) over the allowed actions; other entries are 0. */
+  probs(s) {
+    const acts = Env.actions(s, this.p.allowBump), p = [0, 0, 0, 0];
+    let m = -Infinity, z = 0;
+    for (const a of acts) m = Math.max(m, this.theta[s * 4 + a]);
+    for (const a of acts) { p[a] = Math.exp(this.theta[s * 4 + a] - m); z += p[a]; }
+    for (const a of acts) p[a] /= z;
+    return p;
+  }
+  sample(s) {
+    const p = this.probs(s), acts = Env.actions(s, this.p.allowBump);
+    let u = this.rng(), a = acts[acts.length - 1];
+    for (const k of acts) { u -= p[k]; if (u < 0) { a = k; break; } }
+    const max = Math.max(...acts.map((k) => p[k])), min = Math.min(...acts.map((k) => p[k]));
+    const kind = max - min < 1e-9 ? 'flat' : p[a] >= max - 1e-9 ? 'top' : 'other';
+    return { a, kind, prob: p[a] };
+  }
+  /**
+   * REINFORCE, applied once the episode is over:
+   *   G_t = r_t + γ·G_{t+1}
+   *   θ(s_t,·) += α·[(G_t − b(s_t))·∇log π(·|s_t) + η·∇H(π(·|s_t))]
+   * The gradient is summed with θ held fixed, then applied. As in most implementations,
+   * the extra γ^t factor of the textbook episodic form is left out.
+   */
+  reinforce() {
+    const { alpha, gamma, entropy, baseline, allowBump } = this.p;
+    const T = this.traj, G = new Float64Array(T.length);
+    for (let t = T.length - 1, acc = 0; t >= 0; t--) { acc = T[t].r + gamma * acc; G[t] = acc; }
+    const grad = new Map(), last = T[T.length - 1];
+    const before = this.probs(last.s)[last.a];
+    let lastB = 0;
+    T.forEach(({ s, a }, t) => {
+      const b = baseline ? this.b[s] : 0, adv = G[t] - b;
+      if (t === T.length - 1) lastB = b;
+      if (baseline) this.b[s] += BASELINE_RATE * adv;
+      const p = this.probs(s), acts = Env.actions(s, allowBump);
+      let H = 0;
+      for (const k of acts) if (p[k] > 0) H -= p[k] * Math.log(p[k]);
+      for (const k of acts) {
+        const dH = p[k] > 0 ? -p[k] * (Math.log(p[k]) + H) : 0;
+        const d = adv * ((k === a ? 1 : 0) - p[k]) + entropy * dH;
+        grad.set(s * 4 + k, (grad.get(s * 4 + k) || 0) + d);
+      }
+    });
+    for (const [k, d] of grad) this.theta[k] += alpha * d;
+    const end = G.length - 1;
+    return { steps: T.length, s: last.s, a: last.a, G: G[end], b: lastB, before, after: this.probs(last.s)[last.a] };
+  }
   choose(s) {
+    if (this.p.algo === 'pg') return this.sample(s);
     if (this.p.algo === 'td') return { a: this.pick(Env.actions(s, this.p.allowBump)), kind: 'random' };
     if (this.rng() < this.p.eps) return { a: this.pick(Env.actions(s, this.p.allowBump)), kind: 'explore' };
     return { a: this.pick(this.maxActions(s).ties), kind: 'exploit' };
@@ -535,6 +634,7 @@ class Trainer {
   beginEpisode() {
     this.episode++; this.t = 0; this.R = 0; this.s = startIdx();
     this.visits[this.s]++;
+    this.traj = [];
     this.next = this.p.algo === 'sarsa' ? this.choose(this.s) : null;
     this.needsReset = false;
   }
@@ -544,7 +644,7 @@ class Trainer {
     if (this.needsReset) this.beginEpisode();
     const { algo, alpha, gamma, maxSteps } = this.p;
     const s = this.s;
-    const { a, kind } = algo === 'sarsa' ? this.next : this.choose(s);
+    const { a, kind, prob } = algo === 'sarsa' ? this.next : this.choose(s);
     const out = Env.step(s, a);
     this.t++;
     const timeout = !out.goal && this.t >= maxSteps;
@@ -559,19 +659,25 @@ class Trainer {
     } else if (!terminal) {
       boot = algo === 'q' ? this.maxActions(s2).m : this.V[s2];
     }
-    const table = algo === 'td' ? this.V : this.Q;
-    const k = algo === 'td' ? s : s * 4 + a;
-    const old = table[k];
-    table[k] = old + alpha * (r + gamma * boot - old);
+    let old = 0, value = 0, update = null;
+    if (algo === 'pg') {
+      this.traj.push({ s, a, r });                    // nothing is learned until the episode ends
+      if (terminal) update = this.reinforce();
+    } else {
+      const table = algo === 'td' ? this.V : this.Q;
+      const k = algo === 'td' ? s : s * 4 + a;
+      old = table[k];
+      table[k] = value = old + alpha * (r + gamma * boot - old);
+    }
 
     this.tries[s * 4 + a]++;
     this.visits[s2]++;
-    if (kind === 'exploit') this.exploited++; else this.explored++;
+    if (kind === 'exploit' || kind === 'top') this.exploited++; else this.explored++;
     this.R += r;
     this.s = s2;
 
     const tr = { episode: this.episode, t: this.t, s, a, kind, r, s2, bumped: out.bumped, goal: out.goal,
-                 timeout, terminal, boot, nextA, old, value: table[k] };
+                 timeout, terminal, boot, nextA, old, value, prob, update };
     if (terminal) {
       this.history.push({ reward: this.R, steps: this.t, success: out.goal });
       this.totalReward += this.R;
@@ -584,7 +690,7 @@ class Trainer {
   }
   /**
    * Greedy action of the learned policy in s, or -1 if nothing is known there.
-   * Q-Learning / SARSA: argmax Q(s,a).
+   * Q-Learning / SARSA: argmax Q(s,a). Policy Search: the most probable action.
    * TD(0) learns no action values, so the policy is derived with a one-step
    * look-ahead through the maze's transition model: argmax r + γV(s′).
    */
@@ -599,7 +705,7 @@ class Trainer {
         if (!o.goal && !this.visits[o.s2]) continue;  // no estimate for that cell yet
         v = o.r + (o.goal ? 0 : this.p.gamma * this.V[o.s2]);
       } else {
-        v = this.Q[s * 4 + a];
+        v = (this.p.algo === 'pg' ? this.theta : this.Q)[s * 4 + a];
       }
       const n = this.tries[s * 4 + a];
       if (v > bv + 1e-12 || (v >= bv - 1e-12 && n > bt)) { bv = v; best = a; bt = n; }
@@ -608,6 +714,10 @@ class Trainer {
       let any = 0;
       for (let a = 0; a < 4; a++) any += this.tries[s * 4 + a];
       if (!any) return -1;
+    }
+    if (this.p.algo === 'pg') {
+      const p = this.probs(s), live = Env.actions(s, this.p.allowBump).map((a) => p[a]);
+      if (live.length > 1 && Math.max(...live) - Math.min(...live) < 1e-9) return -1;   // no preference yet
     }
     return best;
   }
@@ -706,6 +816,17 @@ function refreshCell(i) {
 function refreshAllCells() { for (let i = 0; i < S.cells.length; i++) refreshCell(i); }
 
 /* ---------- value overlay ---------- */
+/** What the four arrows of a cell stand for: Q(s,·), or π(·|s) for Policy Search. */
+function cellValues(i) {
+  const tr = UI.trainer;
+  if (S.algo === 'pg') {
+    if (tr) return tr.probs(i);
+    const acts = Env.actions(i, $('#allowBump').checked);
+    return [0, 1, 2, 3].map((a) => acts.includes(a) ? 1 / acts.length : 0);
+  }
+  return [0, 1, 2, 3].map((a) => tr ? tr.Q[i * 4 + a] : 0);
+}
+const probColor = (p) => mix([232, 236, 244], [43, 98, 200], Math.min(1, p));
 function mix(a, b, t) { return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'; }
 function valueColor(v) {
   if (v === 0) return '#e6e9ee';
@@ -714,6 +835,12 @@ function valueColor(v) {
 }
 function updateScale() {
   const tr = UI.trainer;
+  if (S.algo === 'pg') {
+    UI.scale = { pos: 1, neg: 1 };
+    $('#scaleBox').innerHTML = '<span>π(a|s) &nbsp;0%</span><i style="background:linear-gradient(90deg,#e8ecf4,#2b62c8)"></i>' +
+      '<span>100%</span><span>· numbers are probabilities in % · hover a cell for θ and b(s)</span>';
+    return;
+  }
   let pos = 1, neg = 1;
   if (tr) for (const v of (tr.p.algo === 'td' ? tr.V : tr.Q)) { if (v > pos) pos = v; if (-v > neg) neg = -v; }
   UI.scale = { pos, neg };
@@ -732,19 +859,20 @@ function paintCell(i) {
     el.vt.textContent = compact(v);
   } else {
     const acts = Env.actions(i, allow);
+    const vals = cellValues(i), pg = S.algo === 'pg';
     let max = -Infinity, min = Infinity;
     for (const a of acts) {
-      const v = tr ? tr.Q[i * 4 + a] : 0;
+      const v = vals[a];
       max = Math.max(max, v); min = Math.min(min, v);
     }
     for (let a = 0; a < 4; a++) {
-      const v = tr ? tr.Q[i * 4 + a] : 0, blk = Env.blocked(i, a), masked = blk && !allow;
+      const v = vals[a], blk = Env.blocked(i, a), masked = blk && !allow;
       const p = el.q[a];
-      p.style.fill = masked ? '' : valueColor(v);
+      p.style.fill = masked ? '' : pg ? probColor(v) : valueColor(v);
       p.classList.toggle('blk', blk && !masked);
       p.classList.toggle('masked', masked);
       p.classList.toggle('best', !masked && max !== min && v >= max - 1e-12);
-      el.qt[a].textContent = masked ? '✕' : compact(v);
+      el.qt[a].textContent = masked ? '✕' : pg ? Math.round(v * 100) : compact(v);
     }
   }
   const ch = UI.chosen && UI.chosen.s === i ? UI.chosen.a : -1;
@@ -783,7 +911,7 @@ function syncOverlay() {
   board.classList.toggle('nums', $('#showNums').checked);
   board.classList.toggle('kind-q', S.algo !== 'td');
   board.classList.toggle('kind-v', S.algo === 'td');
-  $('#revealLabel').textContent = S.algo === 'td' ? 'Reveal State Values V(s)' : 'Reveal Q-Values';
+  $('#revealLabel').textContent = { td: 'Reveal State Values V(s)', pg: 'Reveal Policy π(a|s)' }[S.algo] || 'Reveal Q-Values';
   $('#scaleBox').hidden = !q;
 }
 function paintRoute() {
@@ -863,7 +991,8 @@ function renderStats() {
   $('#stSucc').textContent = done ? tr.successes + ' / ' + done : '–';
   $('#stExplore').textContent = tr ? tr.explored.toLocaleString('en-US') : '–';
   $('#stExploit').textContent = tr ? tr.exploited.toLocaleString('en-US') : '–';
-  $('#stExploreLbl').textContent = S.algo === 'td' ? 'Random-policy actions' : 'Exploration actions';
+  $('#stExploreLbl').textContent = { td: 'Random-policy actions', pg: 'Other-action samples' }[S.algo] || 'Exploration actions';
+  $('#stExploitLbl').textContent = S.algo === 'pg' ? 'Top-action samples' : 'Exploitation actions';
   $('#epBadge').textContent = 'Episode ' + (tr ? tr.episode : 0) + ' / ' + max;
 }
 function renderDecision() {
@@ -875,21 +1004,30 @@ function renderDecision() {
     return;
   }
   const p = UI.trainer.p, d = DIRS[t.a];
-  const label = { explore: 'Exploration', exploit: 'Exploitation', random: 'Random policy' }[t.kind];
+  const label = { explore: 'Exploration', exploit: 'Exploitation', random: 'Random policy',
+    top: 'Sampled top action', other: 'Sampled other action', flat: 'No preference yet' }[t.kind];
   top.innerHTML = '<span class="tagk ' + t.kind + '">' + label + '</span><span>Episode ' + t.episode + ', step ' + t.t +
     ': <b>' + at(t.s) + ' ' + d.mark + ' ' + d.name + '</b> → ' + at(t.s2) +
     (t.bumped ? ' <span class="blocked">(blocked)</span>' : '') + (t.timeout ? ' <span class="blocked">(step limit)</span>' : '') +
     '</span><span class="rw" style="color:' + (t.r > 0 ? '#146c2e' : t.r <= REWARDS.wall ? '#b42318' : '#475467') +
     '">reward ' + signed(t.r) + '</span>';
+  chips.innerHTML = UI.recent.map((c) => '<span class="chip" style="color:' +
+    (c.r > 0 ? '#146c2e' : c.r <= REWARDS.wall ? '#b42318' : '#475467') + '">' + DIRS[c.a].mark + ' ' + signed(c.r) + '</span>').join('');
   const par = (v) => v < 0 ? '(' + fmt(v) + ')' : fmt(v);
+  if (p.algo === 'pg') {
+    const pct = (v) => (100 * v).toFixed(1) + '%', u = t.update;
+    f.innerHTML = u
+      ? '<code>Last move: G − b = ' + par(u.G) + ' − ' + par(u.b) + ' = <b>' + fmt(u.G - u.b) + '</b> → π(' + DIRS[u.a].mark + '|' +
+        at(u.s) + ') ' + pct(u.before) + ' → <b>' + pct(u.after) + '</b></code> <small style="color:var(--muted)">policy updated from all ' + u.steps + ' steps</small>'
+      : '<code>π(' + d.mark + '|' + at(t.s) + ') = <b>' + pct(t.prob) + '</b></code> <small style="color:var(--muted)">no update yet: REINFORCE learns when the episode ends</small>';
+    return;
+  }
   const name = p.algo === 'td' ? 'V' + at(t.s) : 'Q(' + at(t.s) + ',' + d.mark + ')';
   const future = t.terminal ? '' : ' + ' + p.gamma + ' × ' + par(t.boot);
   const bootName = t.terminal ? 'terminal: no future value' :
     p.algo === 'q' ? 'max Q at ' + at(t.s2) : p.algo === 'sarsa' ? 'Q(' + at(t.s2) + ',' + DIRS[t.nextA].mark + '), the next move' : 'V' + at(t.s2);
   f.innerHTML = '<code>' + name + ' = ' + fmt(t.old) + ' + ' + p.alpha + ' × [' + par(t.r) + future + ' − ' + par(t.old) +
     '] = <b>' + fmt(t.value) + '</b></code> <small style="color:var(--muted)">' + bootName + '</small>';
-  chips.innerHTML = UI.recent.map((c) => '<span class="chip" style="color:' +
-    (c.r > 0 ? '#146c2e' : c.r <= REWARDS.wall ? '#b42318' : '#475467') + '">' + DIRS[c.a].mark + ' ' + signed(c.r) + '</span>').join('');
 }
 
 /* ---------- chart ---------- */
@@ -935,6 +1073,80 @@ function drawChart() {
   c.stroke();
 }
 
+/* ---------- comparison of finished runs on the same maze ---------- */
+const runs = new Map();   // algo -> summary of its latest completed run
+function reliableFrom(hist) {
+  for (let i = 0, ok = 0; i < hist.length; i++) {
+    ok += hist[i].success - (i >= 20 ? hist[i - 20].success : 0);
+    if (i >= 19 && ok >= 18) return i + 1;
+  }
+  return 0;
+}
+function recordRun(tr) {
+  const p = tr.p, r = tr.route(), late = tr.history.slice(-50);
+  const settings = 'α ' + p.alpha + ' · γ ' + p.gamma +
+    (p.algo === 'pg' ? ' · η ' + p.entropy + (p.baseline ? ' · baseline' : '') : ' · ε ' + p.eps);
+  runs.set(p.algo, {
+    settings,
+    history: tr.history,
+    reliable: reliableFrom(tr.history),
+    rate: tr.successes / tr.history.length,
+    late: late.reduce((a, e) => a + e.reward, 0) / late.length,
+    steps: tr.history.reduce((a, e) => a + e.steps, 0),
+    route: r.ok ? r.moves.length + ' steps' : 'none',
+  });
+  renderCompare();
+}
+function clearCompare() { runs.clear(); renderCompare(); }
+function renderCompare() {
+  $('#cmpEmpty').hidden = runs.size > 0;
+  $('#cmpBody').hidden = !runs.size;
+  $('#cmpClear').hidden = !runs.size;
+  const keys = Object.keys(SERIES).filter((k) => runs.has(k));
+  $('#cmpRows').innerHTML = keys.map((k) => {
+    const x = runs.get(k);
+    return '<tr><td><span class="swatch" style="border-top-color:' + SERIES[k].color + ';border-top-style:' +
+      (SERIES[k].dash.length ? 'dashed' : 'solid') + '"></span>' + ALGO_INFO[k].label + '<br><small>' + x.settings +
+      '</small></td><td class="num">' + (x.reliable ? 'ep. ' + x.reliable : 'never') + '</td><td class="num">' + (100 * x.rate).toFixed(1) +
+      '%</td><td class="num">' + fmt(x.late, 1) + '</td><td class="num">' + x.steps.toLocaleString('en-US') +
+      '</td><td class="num">' + x.route + '</td></tr>';
+  }).join('');
+  drawCompare();
+}
+function drawCompare() {
+  const cv = $('#cmpChart'), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !runs.size) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d');
+  c.scale(dpr, dpr);
+  c.font = '11px system-ui, sans-serif';
+  const series = [...runs].map(([k, x]) => {
+    let sum = 0;
+    return [k, x.history.map((e, i) => {
+      sum += e.reward - (i >= 20 ? x.history[i - 20].reward : 0);
+      return sum / Math.min(i + 1, 20);
+    })];
+  });
+  let lo = 0, hi = REWARDS.goal, total = 2;
+  for (const [, v] of series) { total = Math.max(total, v.length); for (const y of v) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }
+  const L = 44, R = 8, T = 8, B = 20, pw = w - L - R, ph = h - T - B;
+  const X = (i) => L + i / (total - 1) * pw, Y = (v) => T + (hi - v) / (hi - lo) * ph;
+  c.strokeStyle = '#e4e7ec'; c.fillStyle = '#667085'; c.textAlign = 'right';
+  for (const v of [hi, 0, lo]) {
+    c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(w - R, Y(v)); c.stroke();
+    if (v !== 0 || (Y(0) - T > 14 && T + ph - Y(0) > 14)) c.fillText(Math.round(v), L - 6, Y(v) + 4);
+  }
+  c.textAlign = 'left'; c.fillText('1', L, h - 5);
+  c.textAlign = 'right'; c.fillText('episode ' + total, w - R, h - 5);
+  c.lineWidth = 2;
+  for (const [k, v] of series) {
+    c.strokeStyle = SERIES[k].color; c.setLineDash(SERIES[k].dash); c.beginPath();
+    v.forEach((y, i) => i ? c.lineTo(X(i), Y(y)) : c.moveTo(X(i), Y(y)));
+    c.stroke();
+  }
+}
+
 /* ---------- inspector and tooltip ---------- */
 function renderSelection() {
   for (const el of S.cells) {
@@ -962,15 +1174,18 @@ function renderInspect() {
   if (S.walls[i] || i === goalIdx()) {
     html += '<p>' + (S.walls[i] ? 'Obstacles are not states.' : 'The destination is terminal: no actions or values.') + '</p>';
   } else {
-    const td = S.algo === 'td';
+    const td = S.algo === 'td', pg = S.algo === 'pg', vals = cellValues(i);
+    if (pg) html += '<p>Baseline <b>b(s) = ' + fmt(tr ? tr.b[i] : 0) + '</b> · visited ' + (tr ? tr.visits[i] : 0) + ' times</p>';
     if (td) html += '<p><b>V(s) = ' + fmt(tr ? tr.V[i] : 0) + '</b> · visited ' + (tr ? tr.visits[i] : 0) + ' times</p>';
-    html += '<table class="tf"><thead><tr><th>Action</th><th>Result</th><th>r</th>' + (td ? '' : '<th>Q</th>') + '<th>Tries</th></tr></thead><tbody>';
+    html += '<table class="tf"><thead><tr><th>Action</th><th>Result</th><th>r</th>' + (td ? '' : pg ? '<th>θ</th><th>π</th>' : '<th>Q</th>') + '<th>Tries</th></tr></thead><tbody>';
     for (let a = 0; a < 4; a++) {
       const o = Env.step(i, a), masked = o.bumped && !allow;
       html += '<tr><td>' + DIRS[a].mark + ' ' + DIRS[a].name + '</td><td>' +
         (o.bumped ? '<span class="blocked">' + (masked ? 'not allowed' : 'blocked') + '</span>' : '<span class="okc">' + at(o.s2) + '</span>') +
         '</td><td class="num">' + (masked ? '–' : signed(o.r)) + '</td>' +
-        (td ? '' : '<td class="num">' + (masked ? '–' : fmt(tr ? tr.Q[i * 4 + a] : 0)) + '</td>') +
+        (td ? '' : pg ? '<td class="num">' + (masked ? '–' : fmt(tr ? tr.theta[i * 4 + a] : 0)) + '</td><td class="num">' +
+          (masked ? '–' : Math.round(vals[a] * 100) + '%') + '</td>'
+          : '<td class="num">' + (masked ? '–' : fmt(vals[a])) + '</td>') +
         '<td class="num">' + (tr ? tr.tries[i * 4 + a] : 0) + '</td></tr>';
     }
     html += '</tbody></table>';
@@ -986,9 +1201,11 @@ function renderTip() {
   if (S.algo === 'td') {
     h += 'V(s) = ' + fmt(tr ? tr.V[i] : 0, 3);
   } else {
+    const pg = S.algo === 'pg', vals = cellValues(i);
+    if (pg) h += 'b(s) = ' + fmt(tr ? tr.b[i] : 0, 3) + '<br>';
     h += [0, 3, 2, 1].map((k) => {
       const line = DIRS[k].mark + ' ' + DIRS[k].name + ': ' + (Env.blocked(i, k) && !allow ? 'not allowed'
-        : fmt(tr ? tr.Q[i * 4 + k] : 0, 3) + (Env.blocked(i, k) ? ' (blocked)' : '') + ' · ' + (tr ? tr.tries[i * 4 + k] : 0) + '×');
+        : (pg ? (100 * vals[k]).toFixed(1) + '% (θ ' + fmt(tr ? tr.theta[i * 4 + k] : 0) + ')' : fmt(vals[k], 3)) + (Env.blocked(i, k) ? ' (blocked)' : '') + ' · ' + (tr ? tr.tries[i * 4 + k] : 0) + '×');
       return k === a ? '<span class="hl">' + line + '</span>' : line;
     }).join('<br>');
   }
@@ -1018,6 +1235,8 @@ function readParams() {
     eps: +$('#eps').value,
     gamma: +$('#gamma').value,
     allowBump: $('#allowBump').checked,
+    entropy: +$('#entropy').value,
+    baseline: $('#baseline').checked,
   };
 }
 
@@ -1117,7 +1336,7 @@ function tick() {
   if (t.terminal) {
     const e = tr.history[tr.history.length - 1];
     const text = 'Episode ' + t.episode + (e.success ? ' ✓ reached the destination' : ' ✗ hit the step limit') +
-      ' · ' + e.steps + ' steps · total reward ' + signed(e.reward);
+      ' · ' + e.steps + ' steps · total reward ' + signed(e.reward) + (t.update ? ' · policy updated' : '');
     paintAll();
     drawChart();
     if (e.success) S.cells[goalIdx()].classList.add('flash');
@@ -1140,14 +1359,17 @@ function finishTraining() {
   $('#showPol').checked = true;
   syncOverlay(); paintAll(); paintRoute(); drawChart(); renderStats();
   setPhase('done');
+  if (SERIES[tr.p.algo]) recordRun(tr);
   const r = tr.route(), best = shortestSteps();
-  const how = tr.p.algo === 'td' ? 'Policy derived from V(s) by one-step look-ahead (TD(0) learned no actions). ' : '';
+  const how = tr.p.algo === 'td' ? 'Policy derived from V(s) by one-step look-ahead (TD(0) learned no actions). '
+    : tr.p.algo === 'pg' ? 'The route takes the most probable action in each cell. ' : '';
   if (r.ok) {
     setMsg('Training complete. ' + how + 'The final greedy route (yellow) takes ' + r.moves.length + ' steps; the shortest possible is ' + best + '.', 'ok');
     showBanner('Training complete · final learned policy', 'ok');
   } else {
     setMsg('Training complete, but there is no greedy route to the destination yet: ' + r.why + '. ' + how +
-      (best < 0 ? 'The maze is unsolvable.' : tr.p.algo === 'td' ? 'This is common for TD(0): it only evaluates a random walk. Try γ = 1 with α ≈ 0.1 on a 9 × 9 maze.' : 'Reset and try more episodes or a higher step limit.'), 'warn');
+      (best < 0 ? 'The maze is unsolvable.' : tr.p.algo === 'td' ? 'This is common for TD(0): it only evaluates a random walk. Try γ = 1 with α ≈ 0.1 on a 9 × 9 maze.'
+        : tr.p.algo === 'pg' ? 'Policy Search struggles when the destination is far away. Try γ = 0.99, α = 0.002, entropy bonus 3, or untick wall bumps.' : 'Reset and try more episodes or a higher step limit.'), 'warn');
     showBanner('Training complete · no route yet', 'bad');
   }
   UI.timer = setTimeout(hideBanner, 2500);
@@ -1228,7 +1450,7 @@ function describeIdle() {
   if (ok) setMsg('Ready. Set up the agent and press Start Training.');
   else setMsg('No route exists from the start to the destination. You can still train to watch every episode fail, or remove obstacles.', 'warn');
 }
-function afterEdit() { refreshAllCells(); updatePlaced(); resetExperiment(); }
+function afterEdit() { refreshAllCells(); updatePlaced(); clearCompare(); resetExperiment(); }
 
 function randomize() {
   const total = S.n * S.n, s = startIdx(), g = goalIdx();
@@ -1327,10 +1549,16 @@ $$('input[name=algo]').forEach((r) => r.addEventListener('change', () => {
   syncAlgoUI();
   resetExperiment();
 }));
-for (const id of ['alpha', 'eps', 'gamma'])
+for (const id of ['eps', 'gamma'])
   $('#' + id).addEventListener('input', (e) => { $('#' + id + 'Val').textContent = (+e.target.value).toFixed(2); });
+$('#alpha').addEventListener('input', (e) => {
+  ALPHA[S.algo].value = +e.target.value;
+  $('#alphaVal').textContent = (+e.target.value).toFixed(ALPHA[S.algo].digits);
+});
+$('#entropy').addEventListener('input', (e) => { $('#entropyVal').textContent = (+e.target.value).toFixed(1); });
+$('#cmpClear').addEventListener('click', clearCompare);
 $('#episodes').addEventListener('input', renderStats);
-$('#allowBump').addEventListener('change', resetExperiment);
+$('#allowBump').addEventListener('change', () => { clearCompare(); resetExperiment(); });
 $('#limit').addEventListener('input', (e) => { $('#limitVal').textContent = e.target.value; updatePlaced(); });
 $('#speed').addEventListener('input', syncSpeed);
 $('#showPos').addEventListener('change', (e) => { document.body.classList.toggle('hide-pos', !e.target.checked); });
@@ -1345,7 +1573,7 @@ $('#pauseBtn').addEventListener('click', togglePause);
 $('#resetBtn').addEventListener('click', resetExperiment);
 $('#replayBtn').addEventListener('click', () => { if (UI.trainer) startTraining(UI.trainer.seed); });
 $('#routeBtn').addEventListener('click', replayRoute);
-new ResizeObserver(() => { if (S.cells.length) placeAgent(UI.agentAt); drawChart(); }).observe(wrap);
+new ResizeObserver(() => { if (S.cells.length) placeAgent(UI.agentAt); drawChart(); drawCompare(); }).observe(wrap);
 
 function syncSpeed() {
   const v = +$('#speed').value, sp = speed();
@@ -1357,9 +1585,13 @@ function syncSpeed() {
 }
 function syncAlgoUI() {
   $('#algoNote').textContent = ALGO_INFO[S.algo].text;
-  const td = S.algo === 'td';
-  $('#eps').disabled = td;
-  $('#epsRow').style.opacity = td ? 0.45 : 1;
+  const noEps = S.algo === 'td' || S.algo === 'pg', cfg = ALPHA[S.algo], slider = $('#alpha');
+  $('#eps').disabled = noEps;
+  $('#epsRow').style.opacity = noEps ? 0.45 : 1;
+  $('#pgRows').hidden = S.algo !== 'pg';
+  $('#alphaLbl').textContent = S.algo === 'pg' ? 'Policy step α' : 'Learning rate α';
+  slider.min = cfg.min; slider.max = cfg.max; slider.step = cfg.step; slider.value = cfg.value;
+  $('#alphaVal').textContent = cfg.value.toFixed(cfg.digits);
 }
 
 /* ---------- init ---------- */
@@ -1372,7 +1604,7 @@ $('#modeNote').textContent = MODE_NOTE[S.mode];
 setSize(9);
 
 /* test hook (harmless in the browser) */
-window.__rl = { S, UI, Env, Trainer, REWARDS, setSize, randomize, shortestSteps, startTraining, resetExperiment };
+window.__rl = { S, UI, runs, Env, Trainer, REWARDS, setSize, randomize, shortestSteps, startTraining, resetExperiment };
 })();
 </script>
 </body>
