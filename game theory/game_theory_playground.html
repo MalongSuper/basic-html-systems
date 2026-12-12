@@ -1,0 +1,2642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Theory Playground — Understanding Nash Equilibrium</title>
+<style>
+/* =====================================================================
+   STYLES — tokens
+   ===================================================================== */
+:root{
+  --p1:#2563eb; --p1-soft:#dbeafe; --p2:#ea580c; --p2-soft:#ffedd5;
+  --ne:#16a34a; --ne-soft:#dcfce7; --br:#9333ea; --br-soft:#f3e8ff;
+  --ink:#172033; --muted:#64748b; --line:#e2e8f0; --bg:#f4f6fb; --card:#fff;
+  --bad:#dc2626; --warn:#a16207;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,h4{line-height:1.25;margin:0 0 .5em}
+h2{font-size:1.45rem} h3{font-size:1.08rem} h4{font-size:.95rem}
+p{margin:0 0 .7em} ul,ol{margin:.2em 0 .7em;padding-left:1.25em}
+.p1{color:var(--p1);font-weight:650} .p2{color:var(--p2);font-weight:650}
+.ne-t{color:var(--ne);font-weight:650} .br-t{color:var(--br);font-weight:650}
+.muted{color:var(--muted)} .small{font-size:.84rem}
+.math{font-family:Cambria,"Cambria Math",Georgia,serif;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:.4em 0 .8em;overflow-x:auto;white-space:nowrap}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+nav{background:#111a30;color:#cbd5e1;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+nav h1{font-size:1.05rem;color:#fff;padding:0 8px}
+nav h1 span{display:block;font-size:.75rem;font-weight:400;color:#94a3b8;margin-top:3px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:9px 10px;border-radius:8px;cursor:pointer;margin:2px 0}
+nav button:hover{background:#1e2a48}
+nav button[aria-selected="true"]{background:var(--p1);color:#fff;font-weight:600}
+.legend{border-top:1px solid #24304f;margin-top:16px;padding:12px 8px 0;font-size:.8rem}
+.legend div{display:flex;gap:8px;align-items:center;margin:4px 0}
+.dot{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+main{padding:22px clamp(12px,2.4vw,32px) 60px;min-width:0}
+.view{display:none;animation:fade .3s ease} .view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(15,23,42,.05);min-width:0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cols.wide-left{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.cols.wide-right{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.cols>div>.card:last-child{margin-bottom:16px}
+
+/* ---------- controls ---------- */
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin-bottom:12px}
+label.field{display:flex;flex-direction:column;font-size:.78rem;color:var(--muted);gap:3px;font-weight:600}
+select,input[type=number],input.txt{font:inherit;color:var(--ink);border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;background:#fff;max-width:100%}
+input[type=range]{width:100%;min-width:110px;accent-color:var(--p1)}
+input.invalid{border-color:var(--bad)!important;background:#fef2f2!important;color:var(--bad)!important}
+.btn{font:inherit;font-weight:600;border:1px solid #cbd5e1;background:#fff;color:var(--ink);padding:7px 13px;border-radius:8px;cursor:pointer;transition:transform .1s,background .2s}
+.btn:hover{background:#f1f5f9} .btn:active{transform:scale(.97)}
+.btn.primary{background:var(--p1);border-color:var(--p1);color:#fff}
+.btn.primary:hover{background:#1d4ed8}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #cbd5e1;border-radius:9px;overflow:hidden;background:#fff}
+.seg button{font:inherit;border:0;background:none;padding:6px 12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff;font-weight:600}
+.seg.s1 button.on{background:var(--p1)} .seg.s2 button.on{background:var(--p2)}
+.check{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:.88rem}
+.msg{color:var(--bad);font-size:.85rem;min-height:1.3em;font-weight:600}
+.badge{display:inline-block;border-radius:99px;padding:2px 10px;font-size:.78rem;font-weight:700;background:#eef2f7;color:#475569;margin:0 4px 4px 0}
+.badge.ne{background:var(--ne-soft);color:#166534} .badge.br{background:var(--br-soft);color:#6b21a8}
+.badge.warn{background:#fef9c3;color:var(--warn)} .badge.bad{background:#fee2e2;color:#991b1b}
+
+/* ---------- payoff matrix ---------- */
+.mx-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
+table.mx{border-collapse:separate;border-spacing:0;margin:0}
+table.mx th,table.mx td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;text-align:center}
+table.mx thead th{position:sticky;top:0;background:#fff7ed;z-index:2;padding:4px}
+table.mx tbody th{position:sticky;left:0;background:#eff6ff;z-index:1;padding:4px}
+table.mx thead th.corner{left:0;z-index:3;background:#f8fafc;font-size:.72rem;line-height:1.3}
+.name{border:1px solid transparent;background:transparent;font:inherit;font-weight:700;text-align:center;width:92px;border-radius:6px;padding:3px;text-overflow:ellipsis}
+.name:hover,.name:focus{border-color:#cbd5e1;background:#fff}
+th .name.r{color:var(--p1)} th .name.c{color:var(--p2)}
+th.hl{box-shadow:inset 0 0 0 2px var(--ink)}
+.cell{position:relative;min-width:112px;cursor:pointer;transition:background .35s,box-shadow .25s;background:#fff}
+table.mx td.cell{padding:18px 6px 9px}
+table.mx.big td.cell{min-width:100px;padding:17px 3px 6px} .mx.big .name{width:70px;font-size:.8rem} .mx.big .pv{width:38px}
+.pair{display:flex;justify-content:center;align-items:center;gap:2px;color:var(--muted)}
+.pv{width:44px;font:inherit;font-weight:700;text-align:center;border:1px solid transparent;border-radius:6px;padding:2px 1px;background:#f1f5f9;transition:background .3s,color .3s}
+.pv.a{color:var(--p1)} .pv.b{color:var(--p2)}
+.cell.br1 .pv.a{background:var(--p1);color:#fff} .cell.br2 .pv.b{background:var(--p2);color:#fff}
+.cell.dim{background:#fafbfc}
+.cell.ne{background:var(--ne-soft);box-shadow:inset 0 0 0 3px var(--ne)}
+.cell.line{background:#fefce8} .cell.line.ne{background:var(--ne-soft)}
+.cell.target{box-shadow:inset 0 0 0 3px var(--br);background:var(--br-soft);animation:pulse 1s ease}
+.cell.sel{outline:3px dashed var(--ink);outline-offset:-6px}
+@keyframes pulse{0%{transform:scale(.92)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+.tag{position:absolute;top:2px;left:5px;font-size:.62rem;font-weight:800;color:var(--ne);letter-spacing:.04em}
+.tag2{position:absolute;top:2px;right:5px;font-size:.62rem;font-weight:800;color:var(--br)}
+
+/* ---------- results ---------- */
+table.data{border-collapse:collapse;width:100%;font-size:.86rem}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+.eq{border:1px solid var(--line);border-left:5px solid var(--ne);border-radius:10px;padding:11px 13px;margin-bottom:10px;animation:fade .35s}
+.eq.mixed{border-left-style:dashed;border-left-color:#0d9488;background:#f7fefd}
+.hbar{display:grid;grid-template-columns:minmax(70px,150px) 1fr 70px;gap:8px;align-items:center;margin:4px 0;font-size:.85rem}
+.hbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{position:relative;height:15px;background:#eef2f7;border-radius:5px;overflow:hidden}
+.fill{position:absolute;top:0;bottom:0;left:0;border-radius:5px;transition:width .4s ease,left .4s ease,background .3s}
+.hbar.best .track{box-shadow:0 0 0 2px var(--br)} .hbar.best span{font-weight:700}
+details{margin:.4em 0} summary{cursor:pointer;font-weight:650}
+svg{display:block;max-width:100%;height:auto}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.chart{width:100%}
+.gen{font-size:2.1rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.stack{display:flex;height:26px;border-radius:7px;overflow:hidden;background:#eef2f7}
+.stack div{transition:width .25s linear}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;margin:8px 0}
+.keys span{display:inline-flex;gap:5px;align-items:center}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){.cols,.cols.wide-left,.cols.wide-right{grid-template-columns:minmax(0,1fr);gap:0}}
+@media (max-width:900px){
+  .app{display:block}
+  nav{position:sticky;top:0;z-index:20;height:auto;display:flex;overflow-x:auto;padding:8px;gap:4px}
+  nav h1,.legend{display:none}
+  nav button{width:auto;white-space:nowrap;flex:none}
+}
+@media (max-width:560px){
+  body{font-size:14px} .card{padding:13px} main{padding-top:14px}
+  .cell{min-width:94px} .pv{width:37px} .name{width:84px;font-size:.82rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* =====================================================================
+   STYLES — game library, workspace and illustrations (v2)
+   ===================================================================== */
+[hidden]{display:none!important}
+nav .who{margin:12px 8px 6px;font-size:.74rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+nav .who b{display:block;color:#fff;font-size:.92rem;text-transform:none;letter-spacing:0;margin-top:2px}
+nav .num{opacity:.55;margin-right:7px;font-variant-numeric:tabular-nums}
+nav #nav-lib{background:#1e2a48;margin-top:10px}
+nav #nav-lib[aria-selected="true"]{background:var(--p1)}
+.pane{display:none} .pane.active{display:block;animation:fade .3s ease}
+.page-head{margin-bottom:14px} .page-head p{max-width:70ch;color:var(--muted)}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:24px}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 3px rgba(15,23,42,.06);transition:transform .15s,box-shadow .15s;cursor:pointer}
+.gcard:hover,.gcard:focus-visible{transform:translateY(-3px);box-shadow:0 10px 24px rgba(15,23,42,.14);outline:none}
+.gcard .gbody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.gcard .gbody p{margin:0} .gcard .btn{margin-top:auto}
+svg.art{width:100%;height:auto;display:block}
+.ov{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:8px 20px;align-items:start}
+.ov.compact{grid-template-columns:230px minmax(0,1fr)} .ov.compact .ov-more{display:none}
+.ov h2{margin-bottom:.3em}
+.mini-wrap{overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:10px}
+table.mini{border-collapse:separate;border-spacing:0;font-size:.84rem;width:100%}
+table.mini th{padding:4px 8px;background:#f8fafc;font-size:.78rem;position:sticky;top:0;left:0;z-index:1;white-space:nowrap}
+table.mini td{border-top:1px solid var(--line);border-left:1px solid var(--line);padding:5px 8px;text-align:center;cursor:pointer;white-space:nowrap;transition:background .3s}
+table.mini td:hover{background:#f1f5f9}
+table.mini td.ne{background:var(--ne-soft);box-shadow:inset 0 0 0 2px var(--ne)}
+table.mini td.sel{outline:3px dashed var(--ink);outline-offset:-4px}
+table.mini .a{color:var(--p1);font-weight:600} table.mini .b{color:var(--p2);font-weight:600}
+table.mini .bold{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.intro{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.lesson{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 13px;margin:8px 0}
+.concept-head{margin:6px 0 12px}
+
+/* illustration animation */
+.a-bob{animation:bob 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.a-glow{animation:breathe 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.a-spin{animation:spin 14s linear infinite}
+.a-road{animation:road 1.2s linear infinite}
+.a-shake{animation:shake 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.anim .mover{transition:transform .7s cubic-bezier(.4,.1,.2,1)}
+.coin{transform-box:fill-box;transform-origin:center} .coin.flip{animation:flip .55s ease}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes road{to{stroke-dashoffset:-48}}
+@keyframes shake{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes flip{0%{transform:scaleY(1)}50%{transform:scaleY(.06)}100%{transform:scaleY(1)}}
+
+@media (max-width:1180px){.ov{grid-template-columns:minmax(0,1fr)} .ov.compact{grid-template-columns:150px minmax(0,1fr)}}
+@media (max-width:900px){
+  nav #nav-game,nav #nav-concepts{display:contents}
+  nav .who{display:none} nav #nav-lib{margin:2px 0}
+}
+@media (max-width:560px){.ov.compact{grid-template-columns:minmax(0,1fr)} .lib{grid-template-columns:minmax(0,1fr)}}
+label.field select{max-width:100%;min-width:0}
+.bar>label.field{max-width:100%;min-width:0}
+@media (max-width:560px){#ess-res,#ess-mut{max-width:calc(100vw - 70px)}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ================= NAVIGATION: library, then concepts ================= -->
+<nav role="tablist" aria-label="Game theory navigation">
+  <h1>Game Theory Playground<span>Select a game, then explore a concept</span></h1>
+  <button role="tab" id="nav-lib" aria-selected="true">◀ Game library</button>
+  <div id="nav-game" hidden>
+    <div class="who" id="nav-who"></div>
+    <div id="nav-concepts"></div>
+  </div>
+  <div class="legend">
+    <div><i class="dot" style="background:var(--p1)"></i>Player 1</div>
+    <div><i class="dot" style="background:var(--p2)"></i>Player 2</div>
+    <div><i class="dot" style="background:var(--ne)"></i>Nash equilibrium</div>
+    <div><i class="dot" style="background:var(--br)"></i>Best-response focus</div>
+    <div class="small">A solid blue or orange payoff is a best response.</div>
+  </div>
+</nav>
+
+<main>
+
+<!-- ================= GAME LIBRARY ================= -->
+<section class="view active" id="view-lib">
+  <div class="page-head">
+    <h2>Choose a game</h2>
+    <p><b>Game theory</b> studies decisions whose outcomes depend on what other decision-makers do. Pick a game below; it stays active while you move between concepts such as best responses, Nash equilibria and evolutionary dynamics, and every analysis uses that game's own payoffs.</p>
+    <button class="btn" id="lib-resume" hidden></button>
+  </div>
+  <h3>Classic games</h3>
+  <div class="lib" id="lib-core"></div>
+  <h3>More games</h3>
+  <div class="lib" id="lib-more"></div>
+</section>
+
+<!-- ================= GAME WORKSPACE ================= -->
+<section class="view" id="view-game">
+
+  <!-- A. Game overview (always visible above every concept) -->
+  <div class="card ov" id="ov">
+    <div><div id="ov-art"></div></div>
+    <div>
+      <div id="ov-text"></div>
+      <div class="bar" style="margin-top:8px">
+        <button class="btn" id="ov-reset">Reset game to defaults</button>
+        <button class="btn" id="ov-change">Change game</button>
+        <button class="btn" id="ov-toggle">Collapse overview</button>
+      </div>
+    </div>
+    <div class="ov-more" id="ov-matrix" style="grid-column:1/-1"></div>
+  </div>
+
+  <h2 class="concept-head" id="concept-title"></h2>
+
+  <!-- ===== 1. Payoff matrix ===== -->
+  <section class="pane active" id="pane-matrix">
+    <div class="card">
+      <div id="mx-intro"></div>
+      <div class="bar">
+        <label class="field"><span class="p1">Player 1 strategies</span><select id="mx-m"></select></label>
+        <label class="field"><span class="p2">Player 2 strategies</span><select id="mx-n"></select></label>
+        <label class="field">Generate names<select id="mx-names"><option value="letters">Letters</option><option value="numbers">Numbers</option><option value="prices">Price levels</option><option value="actions">Actions</option></select></label>
+        <button class="btn" id="mx-rename">Apply names</button>
+        <label class="field">Random range<select id="mx-range"><option value="5">−5 to 5</option><option value="10" selected>0 to 10</option><option value="20">−20 to 20</option></select></label>
+        <button class="btn primary" id="mx-random">Randomize payoffs</button>
+        <button class="btn" id="mx-reset">Reset to default</button>
+      </div>
+      <div class="bar">
+        <label class="check"><input type="checkbox" id="mx-showbr" checked> Best responses</label>
+        <label class="check"><input type="checkbox" id="mx-showne" checked> Nash equilibria</label>
+        <label class="field"><span class="p1">Select P1 strategy</span><select id="mx-s1"></select></label>
+        <label class="field"><span class="p2">Select P2 strategy</span><select id="mx-s2"></select></label>
+      </div>
+      <div id="mx-matrix"></div>
+      <div class="msg" id="mx-msg" role="alert"></div>
+      <p class="small muted">Click a cell to inspect it. Type in any number to change a payoff (−1000 to 1000); click a strategy name to rename it.</p>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Selected strategy profile</h3><div id="mx-inspect" aria-live="polite"></div></div>
+      <div class="card"><h3>Individual incentives vs. collective outcome</h3><div id="mx-social"></div></div>
+    </div>
+  </section>
+
+  <!-- ===== 2. Best response ===== -->
+  <section class="pane" id="pane-br">
+    <div class="card">
+      <div id="br-intro"></div>
+      <div class="bar">
+        <label class="field">Fix the strategy of<div class="seg" id="br-who"><button data-v="2" class="on">Player 2</button><button data-v="1">Player 1</button></div></label>
+        <label class="field">Fixed strategy<select id="br-fixed"></select></label>
+        <button class="btn" id="br-reset">Reset game to defaults</button>
+      </div>
+      <div id="br-matrix"></div>
+      <div class="msg" id="br-msg" role="alert"></div>
+      <p class="small muted">Click any cell to fix the opponent's strategy from that cell. Payoffs are editable.</p>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Payoffs available to the responder</h3><div id="br-bars" aria-live="polite"></div></div>
+      <div class="card"><h3>Best responses to every opponent strategy</h3><div id="br-table" class="scroll"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h3>Best-response dynamics</h3>
+        <p>Start at the selected cell. Players take turns switching to a best response. If nobody wants to move, you have reached a Nash equilibrium. If the path loops, it never settles.</p>
+        <div class="bar"><button class="btn primary" id="br-play">Play from selected cell</button><button class="btn" id="br-stop">Stop</button></div>
+        <div id="br-log" aria-live="polite"></div>
+      </div>
+      <div class="card"><h3>Mutual best responses = Nash equilibrium</h3><div id="br-mutual"></div></div>
+    </div>
+    <div class="card" id="br-corr-card"><h3>Best-response curves (2×2 games)</h3><div id="br-corr"></div></div>
+  </section>
+
+  <!-- ===== 3. Nash equilibrium ===== -->
+  <section class="pane" id="pane-nash">
+    <div class="card"><div id="nash-intro"></div><div id="nash-matrix"></div><div class="msg" id="nash-msg" role="alert"></div>
+      <p class="small muted">Green cells are pure equilibria. Click a cell to test it.</p></div>
+    <div class="cols">
+      <div class="card"><h3>Unilateral deviations from the selected profile</h3><div id="nash-dev"></div></div>
+      <div class="card"><h3>Pure-strategy equilibria</h3><div id="nash-list"></div></div>
+    </div>
+    <div class="card"><h3>Equilibrium payoffs vs. alternative outcomes</h3><div id="nash-compare"></div></div>
+  </section>
+
+  <!-- ===== 4. Multiple equilibria ===== -->
+  <section class="pane" id="pane-multi">
+    <div class="card"><div id="multi-intro"></div><div id="multi-matrix"></div><div class="msg" id="multi-msg" role="alert"></div></div>
+    <div class="card"><h3>All pure-strategy equilibria</h3><div id="multi-out"></div></div>
+  </section>
+
+  <!-- ===== 5. Dominance ===== -->
+  <section class="pane" id="pane-dom">
+    <div class="card"><div id="dom-intro"></div></div>
+    <div class="cols">
+      <div class="card" id="dom-p1"></div>
+      <div class="card" id="dom-p2"></div>
+    </div>
+    <div class="card"><h3>What dominance implies</h3><div id="dom-more"></div></div>
+  </section>
+
+  <!-- ===== 6. Mixed strategies ===== -->
+  <section class="pane" id="pane-mixed">
+    <div class="card"><div id="mix-intro"></div><div id="mix-status"></div><div id="mix-analytic"></div></div>
+    <div class="cols">
+      <div class="card"><h3>Mixed equilibria</h3><div id="mix-list" aria-live="polite"></div></div>
+      <div>
+        <div class="card"><h3>Indifference demo</h3><div id="mix-explore"></div></div>
+        <div class="card" id="mix-curves-card"><h3>Best-response curves</h3><div id="mix-curves"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 7. Evolution ===== -->
+  <section class="pane" id="pane-evo">
+    <div class="card"><div id="evo-intro"></div><p id="evo-assume"></p></div>
+    <div class="cols wide-right">
+      <div>
+        <div class="card">
+          <h3>Setup</h3>
+          <label class="field" id="evo-mode-f">Interaction model<select id="evo-mode">
+            <option value="game">The selected game, one-shot</option>
+            <option value="repeated">Repeated game: AllC, AllD, Tit for Tat, Random, Pavlov</option></select></label>
+          <label class="field" id="evo-scn-f" style="margin-top:8px">Scenario<select id="evo-scn">
+            <option value="all">All five, equal shares</option><option value="invade">Defectors invade cooperators</option>
+            <option value="tft">Can Tit for Tat beat defectors?</option><option value="noise">Noisy world (5% mistakes)</option>
+            <option value="oneshot">One-shot game (1 round)</option></select></label>
+          <h4 style="margin-top:12px">Initial distribution</h4>
+          <div id="evo-init"></div>
+          <div class="bar" id="evo-rep-f" style="margin-top:12px">
+            <label class="field">Rounds per match<input type="number" id="evo-rounds" min="1" max="200" step="1" value="10" style="width:105px"></label>
+            <label class="field">Mistake rate %<input type="number" id="evo-noise" min="0" max="50" step="1" value="0" style="width:105px"></label>
+          </div>
+          <div class="bar" style="margin-top:12px">
+            <label class="field">Generations<input type="number" id="evo-gens" min="1" max="5000" step="1" value="200" style="width:105px"></label>
+            <label class="field">Population size<input type="number" id="evo-pop" min="10" max="5000" step="10" value="200" style="width:105px"></label>
+          </div>
+          <label class="field">Update model<select id="evo-model">
+            <option value="rk4">Replicator ODE (continuous)</option><option value="disc">Discrete replicator</option><option value="imit">Finite-population imitation</option></select></label>
+          <label class="field" id="evo-dt-f" style="margin-top:8px">Time step Δt per generation: <span id="evo-dt-v"></span><input type="range" id="evo-dt" min="0.05" max="1" step="0.05" value="0.2"></label>
+          <label class="field" id="evo-mut-f" style="margin-top:8px">Mutation rate: <span id="evo-mut-v"></span><input type="range" id="evo-mut" min="0" max="0.05" step="0.001" value="0.002"></label>
+          <p class="small muted" id="evo-model-note" style="margin-top:8px"></p>
+          <div class="msg" id="evo-msg" role="alert"></div>
+          <button class="btn" id="evo-defaults">Restore default settings</button>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="bar" style="align-items:center">
+            <div><div class="small muted">Generation</div><div class="gen" id="evo-gen">0</div></div>
+            <button class="btn primary" id="evo-run">Start</button>
+            <button class="btn" id="evo-step">Step +1</button>
+            <button class="btn" id="evo-reset">Reset simulation</button>
+            <label class="field" style="flex:1;min-width:150px">Speed: <span id="evo-speed-v"></span><input type="range" id="evo-speed" min="1" max="60" value="12"></label>
+          </div>
+          <div id="evo-charts"></div>
+          <h4 style="margin-top:12px">Population distribution</h4>
+          <div id="evo-stacks"></div>
+          <div id="evo-dots" style="margin-top:8px"></div>
+        </div>
+        <div class="card"><h3>Who dominates, declines, coexists?</h3><div id="evo-summary" aria-live="polite"></div></div>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Current fitness (expected payoff)</h3><div id="evo-fit"></div></div>
+      <div class="card"><h3 id="evo-table-title">Payoffs</h3><div class="scroll" id="evo-table"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Nash vs. evolutionary stability</h3><div class="scroll" id="evo-ess"></div></div>
+      <div class="card">
+        <h3>The replicator equation</h3>
+        <div class="math">dxᵢ/dt = xᵢ (fᵢ − f̄), &nbsp; fᵢ = Σⱼ M[i][j] xⱼ, &nbsp; f̄ = Σᵢ xᵢ fᵢ</div>
+        <p>xᵢ is the share of strategy i and fᵢ its expected payoff. A strategy grows exactly when it beats the population average. A strategy with share 0 stays at 0: replication copies, it does not invent.</p>
+        <div id="evo-worked"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 8. ESS ===== -->
+  <section class="pane" id="pane-ess">
+    <div class="card"><div id="ess-intro"></div><div id="ess-winner"></div><button class="btn" id="ess-reset">Reset game to defaults</button></div>
+    <div id="ess-sym">
+      <div class="cols">
+        <div class="card"><h3>Symmetric equilibria and their stability</h3><div id="ess-main"></div></div>
+        <div class="card" id="ess-phase-card">
+          <h3>Replicator phase plot</h3>
+          <p class="small muted">p = share of the first strategy. Above zero it grows (p moves right); below zero p moves left. Solid dot: ESS. Hollow dot: Nash but not ESS. Click the plot to set the starting share.</p>
+          <div id="ess-phase"></div>
+          <label class="field">Starting share: <span id="ess-start-v"></span><input type="range" id="ess-start" min="0" max="1" step="0.01" value="0.4"></label>
+          <div class="bar" style="margin-top:8px"><button class="btn primary" id="ess-flow">Watch the population evolve</button></div>
+          <div id="ess-flow-out" class="small" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="card" id="ess-lab-wrap">
+        <h3>Invasion experiment</h3>
+        <div class="bar">
+          <label class="field">Resident population<select id="ess-res"></select></label>
+          <label class="field">Mutant<select id="ess-mut"></select></label>
+          <label class="field" style="min-width:200px">Mutant share ε = <span id="ess-eps-v"></span><input type="range" id="ess-eps" min="0.01" max="0.3" step="0.01" value="0.05"></label>
+        </div>
+        <div id="ess-invade" aria-live="polite"></div>
+      </div>
+    </div>
+    <div id="ess-asym" hidden>
+      <div class="card"><h3>Evolutionary stability in this game</h3><div id="ess-asym-main"></div><div id="ess-mixed"></div></div>
+    </div>
+  </section>
+
+</section>
+</main>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   SECTION A — GAME THEORY ENGINE (pure functions, no DOM)
+   A game is {m, n, rows:[names], cols:[names], A:[m][n], B:[m][n]}
+   A = Player 1 payoffs, B = Player 2 payoffs.
+   ===================================================================== */
+const GT = (() => {
+  const EPS = 1e-9, TOL = 1e-7;
+  const range = k => Array.from({length:k}, (_, i) => i);
+  const transpose = M => M[0].map((_, j) => M.map(r => r[j]));
+
+  /* All pure best responses of the row player to column j (ties kept). */
+  function rowBest(A, j) {
+    const max = Math.max(...A.map(r => r[j]));
+    return {max, set: range(A.length).filter(i => A[i][j] >= max - EPS)};
+  }
+  /* All pure best responses of the column player to row i. */
+  function colBest(B, i) {
+    const max = Math.max(...B[i]);
+    return {max, set: range(B[i].length).filter(j => B[i][j] >= max - EPS)};
+  }
+
+  /* Dominance among the strategies listed in `own`, against those in `opp`.
+     U(s, t) = payoff of own strategy s against opponent strategy t. */
+  function dominates(U, r, s, opp, strict) {
+    let someStrict = false;
+    for (const t of opp) {
+      const d = U(r, t) - U(s, t);
+      if (strict ? d <= EPS : d < -EPS) return false;
+      if (d > EPS) someStrict = true;
+    }
+    return strict || someStrict;
+  }
+
+  function dominance(U, nOwn, nOpp) {
+    const own = range(nOwn), opp = range(nOpp);
+    const find = strict => own.find(r => own.every(s => s === r || dominates(U, r, s, opp, strict)));
+    let dominant = null;
+    const st = find(true);
+    if (st !== undefined) dominant = {s: st, strict: true};
+    else {
+      const wk = find(false);
+      if (wk !== undefined) dominant = {s: wk, strict: false};
+    }
+    const dominated = [];
+    for (const s of own) {
+      const strictBy = own.find(r => r !== s && dominates(U, r, s, opp, true));
+      if (strictBy !== undefined) { dominated.push({s, by: strictBy, strict: true}); continue; }
+      const weakBy = own.find(r => r !== s && dominates(U, r, s, opp, false));
+      if (weakBy !== undefined) dominated.push({s, by: weakBy, strict: false});
+    }
+    return {dominant, dominated};
+  }
+
+  /* Iterated elimination of strictly dominated strategies (by pure strategies). */
+  function iesds(g) {
+    let R = range(g.m), C = range(g.n);
+    const steps = [];
+    const U1 = (i, j) => g.A[i][j], U2 = (j, i) => g.B[i][j];
+    for (;;) {
+      let found = false;
+      for (const s of R) {
+        const by = R.find(r => r !== s && dominates(U1, r, s, C, true));
+        if (by !== undefined) { steps.push({player:1, s, by}); R = R.filter(v => v !== s); found = true; break; }
+      }
+      if (found) continue;
+      for (const s of C) {
+        const by = C.find(r => r !== s && dominates(U2, r, s, R, true));
+        if (by !== undefined) { steps.push({player:2, s, by}); C = C.filter(v => v !== s); found = true; break; }
+      }
+      if (!found) return {steps, rows:R, cols:C};
+    }
+  }
+
+  /* Fast analysis: best responses, pure equilibria, dominance, welfare. */
+  function analyze(g) {
+    const br1 = range(g.m).map(() => Array(g.n).fill(false));
+    const br2 = range(g.m).map(() => Array(g.n).fill(false));
+    for (let j = 0; j < g.n; j++) rowBest(g.A, j).set.forEach(i => br1[i][j] = true);
+    for (let i = 0; i < g.m; i++) colBest(g.B, i).set.forEach(j => br2[i][j] = true);
+    const pure = [], cells = [];
+    for (let i = 0; i < g.m; i++) for (let j = 0; j < g.n; j++) {
+      cells.push([i, j]);
+      if (br1[i][j] && br2[i][j]) pure.push([i, j]);
+    }
+    const total = ([i, j]) => g.A[i][j] + g.B[i][j];
+    const maxTotal = Math.max(...cells.map(total));
+    const social = cells.filter(c => total(c) >= maxTotal - EPS);
+    const paretoDom = (a, b) => g.A[a[0]][a[1]] >= g.A[b[0]][b[1]] - EPS && g.B[a[0]][a[1]] >= g.B[b[0]][b[1]] - EPS &&
+      (g.A[a[0]][a[1]] > g.A[b[0]][b[1]] + EPS || g.B[a[0]][a[1]] > g.B[b[0]][b[1]] + EPS);
+    return {
+      br1, br2, pure, social, maxTotal,
+      dominator: c => cells.find(d => paretoDom(d, c)),
+      dom1: dominance((i, j) => g.A[i][j], g.m, g.n),
+      dom2: dominance((j, i) => g.B[i][j], g.n, g.m),
+      iesds: iesds(g)
+    };
+  }
+
+  /* Gaussian elimination with partial pivoting; null when singular. */
+  function solveLinear(M, b) {
+    const k = b.length;
+    for (let c = 0; c < k; c++) {
+      let p = c;
+      for (let r = c + 1; r < k; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-9) return null;
+      [M[c], M[p]] = [M[p], M[c]]; [b[c], b[p]] = [b[p], b[c]];
+      for (let r = c + 1; r < k; r++) {
+        const f = M[r][c] / M[c][c];
+        if (!f) continue;
+        for (let q = c; q < k; q++) M[r][q] -= f * M[c][q];
+        b[r] -= f * b[c];
+      }
+    }
+    const x = Array(k).fill(0);
+    for (let r = k - 1; r >= 0; r--) {
+      let s = b[r];
+      for (let q = r + 1; q < k; q++) s -= M[r][q] * x[q];
+      x[r] = s / M[r][r];
+    }
+    return x;
+  }
+
+  /* Find opponent mix y on support J making every strategy in I equally good,
+     with no strategy outside I doing better. */
+  function solveSupport(M, I, J) {
+    const k = J.length;
+    const sys = I.map(i => [...J.map(j => M[i][j]), -1]);
+    sys.push([...Array(k).fill(1), 0]);
+    const sol = solveLinear(sys, [...Array(k).fill(0), 1]);
+    if (!sol) return null;
+    for (let t = 0; t < k; t++) if (sol[t] < -TOL) return null;
+    const v = sol[k];
+    for (let i = 0; i < M.length; i++) {
+      let u = 0;
+      for (let t = 0; t < k; t++) u += M[i][J[t]] * sol[t];
+      if (u > v + TOL) return null;
+    }
+    const full = Array(M[0].length).fill(0);
+    J.forEach((j, t) => full[j] = Math.max(0, sol[t]));
+    const sum = full.reduce((a, c) => a + c, 0);
+    return {mix: full.map(p => p / sum), v};
+  }
+
+  function combos(n, k) {
+    const out = [], cur = [];
+    (function rec(start) {
+      if (cur.length === k) { out.push(cur.slice()); return; }
+      for (let i = start; i <= n - (k - cur.length); i++) { cur.push(i); rec(i + 1); cur.pop(); }
+    })(0);
+    return out;
+  }
+
+  /* Support enumeration over equal-size supports. Yields periodically so the
+     UI stays responsive; returns {list, truncated}. */
+  function* equilibria(g, cap = 200) {
+    const Bt = transpose(g.B), seen = new Set(), list = [];
+    let count = 0, truncated = false;
+    for (let k = 1; k <= Math.min(g.m, g.n); k++) {
+      const RS = combos(g.m, k), CS = combos(g.n, k);
+      for (const I of RS) for (const J of CS) {
+        if (++count % 500 === 0) yield;
+        const sy = solveSupport(g.A, I, J);
+        if (!sy) continue;
+        const sx = solveSupport(Bt, J, I);
+        if (!sx) continue;
+        const x = sx.mix, y = sy.mix;
+        const key = x.map(p => p.toFixed(6)).join() + '|' + y.map(p => p.toFixed(6)).join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (list.length >= cap) { truncated = true; continue; }
+        const pure = x.filter(p => p > TOL).length === 1 && y.filter(p => p > TOL).length === 1;
+        list.push({x, y, u1: sy.v, u2: sx.v, pure});
+      }
+    }
+    return {list, truncated};
+  }
+
+  function equilibriaSync(g) {
+    const it = equilibria(g);
+    let r = it.next();
+    while (!r.done) r = it.next();
+    return r.value;
+  }
+
+  /* ---------- Repeated Prisoner's Dilemma (exact Markov chain) ---------- */
+  // resp = P(cooperate) after [CC, CD, DC, DD] written as (me, opponent)
+  const STRATS = [
+    {id:'allc', name:'Always Cooperate', short:'AllC',   color:'#0d9488', first:1,   resp:[1,1,1,1]},
+    {id:'alld', name:'Always Defect',    short:'AllD',   color:'#dc2626', first:0,   resp:[0,0,0,0]},
+    {id:'tft',  name:'Tit for Tat',      short:'TFT',    color:'#7c3aed', first:1,   resp:[1,0,1,0]},
+    {id:'rand', name:'Random',           short:'Random', color:'#64748b', first:0.5, resp:[.5,.5,.5,.5]},
+    {id:'pav',  name:'Pavlov (WSLS)',    short:'Pavlov', color:'#db2777', first:1,   resp:[1,0,0,1]}
+  ];
+
+  /* Average per-round payoff of strategy a against b. pay = {R,S,T,P}. */
+  function matchPayoff(a, b, pay, rounds, noise) {
+    const e = p => p * (1 - noise) + (1 - p) * noise;
+    const value = [pay.R, pay.S, pay.T, pay.P], swap = [0, 2, 1, 3];
+    const joint = (p, q) => [p * q, p * (1 - q), (1 - p) * q, (1 - p) * (1 - q)];
+    let dist = joint(e(a.first), e(b.first)), total = 0;
+    for (let r = 0; r < rounds; r++) {
+      const next = [0, 0, 0, 0];
+      for (let s = 0; s < 4; s++) {
+        total += dist[s] * value[s];
+        const t = joint(e(a.resp[s]), e(b.resp[swap[s]]));
+        for (let q = 0; q < 4; q++) next[q] += dist[s] * t[q];
+      }
+      dist = next;
+    }
+    return total / rounds;
+  }
+  const payoffTable = (pay, rounds, noise) => STRATS.map(a => STRATS.map(b => matchPayoff(a, b, pay, rounds, noise)));
+
+  const fitness = (M, x) => M.map(r => r.reduce((s, v, j) => s + v * x[j], 0));
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const normalize = x => {
+    const c = x.map(v => v < 1e-12 ? 0 : v), s = c.reduce((a, v) => a + v, 0);
+    return c.map(v => v / s);
+  };
+
+  /* Generic RK4 replicator over one or more population simplexes.
+     fit(states) returns one fitness vector per population. */
+  function rk4(states, fit, spread, dt) {
+    const F = ys => { const f = fit(ys); return ys.map((y, k) => { const bar = dot(y, f[k]); return y.map((v, i) => v * (f[k][i] - bar)); }); };
+    const add = (ys, ks, h) => ys.map((y, p) => y.map((v, i) => v + h * ks[p][i]));
+    const steps = Math.max(1, Math.ceil(dt * Math.max(1, spread) / 0.2));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      const k1 = F(states), k2 = F(add(states, k1, h / 2)), k3 = F(add(states, k2, h / 2)), k4 = F(add(states, k3, h));
+      states = states.map((y, p) => normalize(y.map((v, i) => v + h / 6 * (k1[p][i] + 2 * k2[p][i] + 2 * k3[p][i] + k4[p][i]))));
+    }
+    return states;
+  }
+  const spreadOf = M => Math.max(...M.flat()) - Math.min(...M.flat());
+
+  /* Continuous replicator dx_i/dt = x_i (f_i - fbar), one population. */
+  const replicator = (M, x, dt) => rk4([x], ys => [fitness(M, ys[0])], spreadOf(M), dt)[0];
+
+  /* Two populations (one per role): x plays rows of A, y plays columns of B. */
+  const replicator2 = (A, B, x, y, dt) => {
+    const Bt = transpose(B);
+    return rk4([x, y], ys => [fitness(A, ys[1]), fitness(Bt, ys[0])], Math.max(spreadOf(A), spreadOf(B)), dt);
+  };
+
+  /* Discrete replicator with payoffs shifted to be strictly positive. */
+  function discreteStep(x, f, min) {
+    const W = f.map(v => v - min + 1);
+    const bar = dot(x, W);
+    return normalize(x.map((v, i) => v * W[i] / bar));
+  }
+  const discreteReplicator = (M, x) => discreteStep(x, fitness(M, x), Math.min(...M.flat()));
+
+  /* Fitness in a finite population (nobody plays against themselves). */
+  const finiteFitness = (M, n) => {
+    const N = n.reduce((a, v) => a + v, 0);
+    return M.map((r, i) => (dot(r, n) - r[i]) / (N - 1));
+  };
+
+  /* Synchronous pairwise-comparison imitation with optional mutation.
+     n = head counts, f = fitness of each strategy, spread = payoff range. */
+  function imitateStep(n, f, spread, mutation, rng = Math.random) {
+    const N = n.reduce((a, v) => a + v, 0);
+    const next = Array(n.length).fill(0);
+    for (let i = 0; i < n.length; i++) for (let a = 0; a < n[i]; a++) {
+      let r = rng() * (N - 1), j = 0;
+      for (; j < n.length - 1; j++) { r -= n[j] - (j === i ? 1 : 0); if (r < 0) break; }
+      let s = i;
+      if (f[j] > f[i] && rng() < (f[j] - f[i]) / (spread || 1)) s = j;
+      if (mutation > 0 && rng() < mutation) s = Math.floor(rng() * n.length);
+      next[s]++;
+    }
+    return next;
+  }
+  const imitation = (M, n, mutation, rng) => imitateStep(n, finiteFitness(M, n), spreadOf(M), mutation, rng);
+
+  /* Largest-remainder rounding of shares to N individuals. */
+  function apportion(x, N) {
+    const raw = x.map(v => v * N), out = raw.map(Math.floor);
+    let left = N - out.reduce((a, v) => a + v, 0);
+    raw.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+    return out;
+  }
+
+  /* ---------- Structure tests ---------- */
+  const isSymmetric = g => g.m === g.n && g.A.every((r, i) => r.every((v, j) => Math.abs(v - g.B[j][i]) < EPS));
+  /* Strategy 0 = cooperate: T > R > P > S for the (shared) payoffs. */
+  const isPrisonersDilemma = g => g.m === 2 && isSymmetric(g) &&
+    g.A[1][0] > g.A[0][0] && g.A[0][0] > g.A[1][1] && g.A[1][1] > g.A[0][1];
+
+  /* ---------- ESS (single population, symmetric payoff matrix M) ----------
+     p is an ESS iff it is a best reply to itself and z'Mz < 0 for every
+     direction z = q - p toward another best reply q. The test is exact:
+     free directions inside supp(p) are maximised out (Schur complement) and
+     the remainder is checked for strict copositivity face by face.
+     Returns {nash, ess, mutant} where mutant is a q that is not repelled.   */
+  function essTest(M, p) {
+    const n = M.length, f = fitness(M, p), v = dot(p, f);
+    const worst = f.indexOf(Math.max(...f));
+    if (f[worst] > v + TOL) return {nash:false, ess:false, mutant: p.map((_, i) => i === worst ? 1 : 0), strict:true};
+    const S = range(n).filter(i => p[i] > TOL);
+    const E = range(n).filter(i => p[i] <= TOL && f[i] >= v - TOL);
+    const s0 = S[0];
+    const dirs = [...S.slice(1), ...E].map(k => range(n).map(i => (i === k ? 1 : 0) - (i === s0 ? 1 : 0)));
+    const nf = S.length - 1, ne = E.length;
+    const form = (a, b) => (dot(a, fitness(M, b)) + dot(b, fitness(M, a))) / 2;
+    const H = dirs.map(a => dirs.map(b => -form(a, b)));          // need H "positive" on the cone
+    const witness = coef => {
+      const z = range(n).map(i => coef.reduce((s, c, k) => s + c * dirs[k][i], 0));
+      let t = 1;
+      z.forEach((zi, i) => { if (zi < -EPS) t = Math.min(t, p[i] / -zi); });
+      if (t <= TOL) return null;
+      return normalize(p.map((pi, i) => Math.max(0, pi + t * z[i])));
+    };
+    const solveP = rhs => nf ? solveLinear(H.slice(0, nf).map(r => r.slice(0, nf)), rhs.slice()) : [];
+    // 1. free block must be positive definite
+    const L = H.slice(0, nf).map(r => r.slice(0, nf));
+    for (let k = 0; k < nf; k++) {
+      if (L[k][k] <= TOL) {
+        const head = k ? solveLinear(H.slice(0, k).map(r => r.slice(0, k)), range(k).map(i => -H[i][k])) : [];
+        let coef = [...head, 1, ...Array(nf + ne - k - 1).fill(0)];
+        let q = witness(coef) || witness(coef.map(c => -c));
+        return {nash:true, ess:false, mutant:q};
+      }
+      for (let r = k + 1; r < nf; r++) {
+        const m = L[r][k] / L[k][k];
+        for (let c = k; c < nf; c++) L[r][c] -= m * L[k][c];
+      }
+    }
+    // 2. Schur complement on the one-sided directions must be strictly copositive
+    const X = range(ne).map(c => solveP(range(nf).map(r => H[r][nf + c])));   // P^-1 Q, by column
+    const C = range(ne).map(a => range(ne).map(b => H[nf + a][nf + b] - range(nf).reduce((s, r) => s + H[nf + a][r] * X[b][r], 0)));
+    for (let size = 1; size <= ne; size++) for (const K of combos(ne, size)) {
+      const sys = K.map(a => [...K.map(b => C[a][b]), -1]);
+      sys.push([...Array(size).fill(1), 0]);
+      const sol = solveLinear(sys, [...Array(size).fill(0), 1]);
+      if (!sol || sol.slice(0, size).some(x => x < -TOL) || sol[size] > TOL) continue;
+      const b = Array(ne).fill(0);
+      K.forEach((a, t) => b[a] = Math.max(0, sol[t]));
+      const a = range(nf).map(r => -range(ne).reduce((s, c) => s + X[c][r] * b[c], 0));
+      return {nash:true, ess:false, mutant: witness([...a, ...b])};
+    }
+    return {nash:true, ess:true, mutant:null};
+  }
+
+  /* All isolated symmetric equilibria (p, p) of the one-population game. */
+  function symmetricEquilibria(M) {
+    const n = M.length, out = [], seen = new Set();
+    for (let k = 1; k <= n; k++) for (const I of combos(n, k)) {
+      const sol = solveSupport(M, I, I);
+      if (!sol) continue;
+      const key = sol.mix.map(v => v.toFixed(6)).join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({p: sol.mix, v: sol.v, ...essTest(M, sol.mix)});
+    }
+    return out;
+  }
+
+  /* Symmetric 2x2 game M=[[a,b],[c,d]]: symmetric equilibria and ESS status.
+     p = share playing strategy A. */
+  function symmetric2x2(a, b, c, d) {
+    const u = a - c, v = d - b, out = [];
+    if (Math.abs(u) < EPS && Math.abs(v) < EPS) return {all:true, list:[]};
+    if (u >= -EPS) out.push({p:1, ess: u > EPS || b - d > EPS});
+    if (v >= -EPS) out.push({p:0, ess: v > EPS || c - a > EPS});
+    if (u * v > EPS * EPS) out.push({p: v / (u + v), ess: u < 0});
+    return {all:false, list:out};
+  }
+
+  return {range, transpose, rowBest, colBest, dominates, analyze, equilibria, equilibriaSync, STRATS, matchPayoff, payoffTable,
+    fitness, dot, replicator, replicator2, discreteStep, discreteReplicator, finiteFitness, imitateStep, imitation, apportion,
+    isSymmetric, isPrisonersDilemma, essTest, symmetricEquilibria, symmetric2x2};
+})();
+
+
+/* =====================================================================
+   SECTION B — UI HELPERS
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = v => { const r = Math.round(v * 1000) / 1000; return String(Object.is(r, -0) ? 0 : r).replace('-', '−'); };
+const raw = v => String(Math.round(v * 1000) / 1000);
+const pct = v => (v * 100).toFixed(1) + '%';
+const n1 = (g, i) => `<span class="p1">${esc(g.rows[i])}</span>`;
+const n2 = (g, j) => `<span class="p2">${esc(g.cols[j])}</span>`;
+const LIMIT = 1000;
+
+/* Strict number validation. Returns {ok, v, msg}. */
+function parseNum(text, lo = -LIMIT, hi = LIMIT) {
+  const s = String(text).trim().replace('−', '-');
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return {ok:false, msg:`"${text}" is not a number. Use values such as 3, -1 or 0.5.`};
+  const v = Number(s);
+  if (v < lo || v > hi) return {ok:false, msg:`Value must be between ${lo} and ${hi}.`};
+  return {ok:true, v};
+}
+
+function setSeg(el, value) { el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(value))); }
+function fillSelect(el, labels, value) {
+  el.innerHTML = labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join('');
+  el.value = String(value);
+}
+
+/* Horizontal bar rows that share one scale (handles negative values). */
+function barsHTML(items) {
+  const lo = Math.min(0, ...items.map(d => d.value)), hi = Math.max(0, ...items.map(d => d.value));
+  const span = hi - lo || 1;
+  return items.map(d => {
+    const a = (Math.min(0, d.value) - lo) / span * 100, w = Math.abs(d.value) / span * 100;
+    return `<div class="hbar${d.best ? ' best' : ''}"><span title="${esc(d.label)}">${esc(d.label)}</span>
+      <span class="track"><span class="fill" style="left:${a}%;width:${w}%;background:${d.color}"></span></span>
+      <span>${d.text !== undefined ? d.text : fmt(d.value)}${d.best ? ' ★' : ''}</span></div>`;
+  }).join('');
+}
+
+
+const makeGame = (rows, cols, cells) => ({
+  m: rows.length, n: cols.length, rows: rows.slice(), cols: cols.slice(),
+  A: cells.map(r => r.map(c => c[0])), B: cells.map(r => r.map(c => c[1]))
+});
+function labDefault(m, n) {
+  const A = [], B = [];
+  for (let i = 0; i < m; i++) {
+    A.push([]); B.push([]);
+    for (let j = 0; j < n; j++) {                 // deterministic, so Reset is repeatable
+      A[i].push((i * 7 + j * 3 + i * j) % 10);
+      B[i].push((i * 2 + j * 5 + 3 + 2 * i * j) % 10);
+    }
+  }
+  return {m, n, rows: GT.range(m).map(i => nameFor('letters', 1, i)), cols: GT.range(n).map(j => nameFor('letters', 2, j)), A, B};
+}
+function nameFor(theme, player, i) {
+  if (theme === 'numbers') return (player === 1 ? 'S' : 'T') + (i + 1);
+  if (theme === 'prices') return '$' + (10 + 5 * i);
+  if (theme === 'actions') return ['Attack','Defend','Wait','Trade','Bluff','Fold','Raise','Scout','Ally','Retreat'][i];
+  return player === 1 ? String.fromCharCode(65 + i) : String.fromCharCode(107 + i).toUpperCase();
+}
+
+
+
+/* =====================================================================
+   SECTION C — GAME LIBRARY (single configuration object per game)
+   Each entry: id, tag, name, blurb, scenario, rules, objective, players,
+   strategies, payoffs [row][col] = [P1, P2], defaults, art (SVG markup)
+   and pose(q, i, j, game) which reflects a strategy profile in the art.
+   ===================================================================== */
+
+/* ---------- shared illustration parts ---------- */
+const svgOpen = label => `<svg class="art" viewBox="0 0 640 330" role="img" aria-label="${label}"><rect width="640" height="330" rx="12" fill="#1e293b"/>`;
+const svgCaption = `<text data-k="cap1" x="160" y="312" text-anchor="middle" fill="#93c5fd" font-weight="700" font-size="17"></text>
+  <text data-k="cap2" x="480" y="312" text-anchor="middle" fill="#fdba74" font-weight="700" font-size="17"></text></svg>`;
+/* A figure centred on its head; colour identifies the player. */
+const figure = (color, stripe, skin, hair) => `<g stroke="#0f172a" stroke-width="3" stroke-linejoin="round">
+  <path d="M-28 74V42Q-28 22 0 22Q28 22 28 42V74Z" fill="${color}"/>
+  <circle r="21" fill="${skin}"/><path d="M-21 -4Q-18 -30 3 -25Q25 -23 21 -2Q6 -17 -21 -4Z" fill="${hair}"/></g>
+  <circle cx="-7" cy="1" r="2.5" fill="#0f172a"/><circle cx="8" cy="1" r="2.5" fill="#0f172a"/>
+  <path d="M-6 10Q0 15 7 10" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M-14 40H14" stroke="${stripe}" stroke-width="5" stroke-linecap="round"/>`;
+const FIG1 = figure('#2563eb', '#dbeafe', '#f1c27d', '#3f2a1d');
+const FIG2 = figure('#ea580c', '#ffedd5', '#c68642', '#111827');
+const mover = (key, inner) => `<g data-k="${key}" class="mover">${inner}</g>`;
+const place = (q, key, x, y) => q(key).style.transform = `translate(${x}px, ${y}px)`;
+const clip = (s, n = 14) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const caption = (q, i, j, g) => {
+  q('cap1').textContent = `P1: ${clip(g.rows[i])} (${fmt(g.A[i][j])})`;
+  q('cap2').textContent = `P2: ${clip(g.cols[j])} (${fmt(g.B[i][j])})`;
+};
+const sign = (x, y, text, w = 112) => `<rect x="${x - w / 2}" y="${y}" width="${w}" height="26" rx="6" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>
+  <text x="${x}" y="${y + 18}" text-anchor="middle" font-weight="800" font-size="13" fill="#172033">${text}</text>`;
+
+/* ---------- 1. Prisoner's Dilemma (the original illustration) ---------- */
+const ART_PD = `<svg class="art" viewBox="0 0 640 330" role="img" aria-label="Two prisoners in separate cells being interrogated">
+        <defs>
+          <linearGradient id="wall-{U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#1e293b"/></linearGradient>
+          <radialGradient id="glow-{U}"><stop offset="0" stop-color="#fde68a" stop-opacity=".75"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+          <pattern id="brick-{U}" width="40" height="20" patternUnits="userSpaceOnUse"><path d="M0 0H40M0 10H40M10 0V10M30 10V20" stroke="#475569" stroke-width="1" fill="none"/></pattern>
+        </defs>
+        <rect width="640" height="330" rx="12" fill="url(#wall-{U})"/>
+        <rect width="640" height="330" rx="12" fill="url(#brick-{U})" opacity=".5"/>
+        <!-- two cells -->
+        <g data-k="cells">
+          <rect x="22" y="52" width="260" height="232" rx="6" fill="#e2e8f0" stroke="#2563eb" stroke-width="5"/>
+          <rect x="358" y="52" width="260" height="232" rx="6" fill="#e2e8f0" stroke="#ea580c" stroke-width="5"/>
+        </g>
+        <!-- interrogation lamps -->
+        <g stroke="#94a3b8" stroke-width="3"><path d="M152 54V82M488 54V82"/></g>
+        <circle class="a-glow" cx="152" cy="110" r="62" fill="url(#glow-{U})"/><circle class="a-glow" cx="488" cy="110" r="62" fill="url(#glow-{U})"/>
+        <path d="M132 96 L143 80 H161 L172 96Z M468 96 L479 80 H497 L508 96Z" fill="#475569"/>
+        <!-- prisoner 1 -->
+        <g transform="translate(95,150)">
+          <circle cx="0" cy="0" r="23" fill="#f1c27d"/><path d="M-23 -6Q-18 -34 4 -28Q26 -26 23 -4Q8 -18 -23 -6Z" fill="#3f2a1d"/>
+          <circle cx="-8" cy="0" r="2.6" fill="#172033"/><circle cx="9" cy="0" r="2.6" fill="#172033"/>
+          <path data-k="mouth1" d="M-7 11H8" stroke="#172033" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M-34 90V44Q-34 24 0 24Q34 24 34 44V90Z" fill="#2563eb"/>
+          <path d="M-34 48H34M-34 62H34M-34 76H34" stroke="#dbeafe" stroke-width="6"/>
+          <text x="0" y="108" text-anchor="middle" font-weight="700" fill="#1d4ed8" font-size="14">Prisoner 1</text>
+        </g>
+        <!-- prisoner 2 -->
+        <g transform="translate(545,150)">
+          <circle cx="0" cy="0" r="23" fill="#c68642"/><path d="M-24 -2Q-22 -32 0 -29Q24 -30 24 -2Q12 -16 0 -14Q-14 -18 -24 -2Z" fill="#111827"/>
+          <circle cx="-8" cy="0" r="2.6" fill="#172033"/><circle cx="9" cy="0" r="2.6" fill="#172033"/>
+          <path data-k="mouth2" d="M-7 11H8" stroke="#172033" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M-34 90V44Q-34 24 0 24Q34 24 34 44V90Z" fill="#ea580c"/>
+          <path d="M-34 48H34M-34 62H34M-34 76H34" stroke="#ffedd5" stroke-width="6"/>
+          <text x="0" y="108" text-anchor="middle" font-weight="700" fill="#c2410c" font-size="14">Prisoner 2</text>
+        </g>
+        <!-- speech bubbles -->
+        <g>
+          <path d="M130 118H262Q270 118 270 126V162Q270 170 262 170H150L130 182L138 170Q130 170 130 162Z" fill="#fff" stroke="#94a3b8"/>
+          <text data-k="say1a" x="200" y="139" text-anchor="middle" font-size="13" font-weight="700" fill="#172033"></text>
+          <text data-k="say1b" x="200" y="158" text-anchor="middle" font-size="11" fill="#475569"></text>
+          <path d="M378 118H510V170L502 170L510 182L490 170H378Q370 170 370 162V126Q370 118 378 118Z" fill="#fff" stroke="#94a3b8"/>
+          <text data-k="say2a" x="440" y="139" text-anchor="middle" font-size="13" font-weight="700" fill="#172033"></text>
+          <text data-k="say2b" x="440" y="158" text-anchor="middle" font-size="11" fill="#475569"></text>
+        </g>
+        <!-- interrogation tables with recorder -->
+        <g fill="#78716c"><rect x="168" y="225" width="90" height="9" rx="3"/><rect x="180" y="234" width="6" height="38"/><rect x="240" y="234" width="6" height="38"/>
+          <rect x="382" y="225" width="90" height="9" rx="3"/><rect x="394" y="234" width="6" height="38"/><rect x="454" y="234" width="6" height="38"/></g>
+        <g fill="#1f2937"><rect x="192" y="209" width="40" height="16" rx="3"/><rect x="408" y="209" width="40" height="16" rx="3"/></g>
+        <g fill="#ef4444"><circle cx="200" cy="217" r="3"/><circle cx="416" cy="217" r="3"/></g>
+        <!-- bars -->
+        <g stroke="#64748b" stroke-width="4" opacity=".38">
+          <path d="M40 54V282M62 54V282M246 54V282M268 54V282M376 54V282M398 54V282M582 54V282M604 54V282"/>
+        </g>
+        <!-- dividing wall: no communication -->
+        <g transform="translate(320,150)">
+          <circle r="27" fill="#0f172a" stroke="#f87171" stroke-width="4"/>
+          <path d="M-13 -8H13V6H2L-6 13V6H-13Z" fill="#e2e8f0"/>
+          <path d="M-19 19L19 -19" stroke="#f87171" stroke-width="4"/>
+          <text y="46" text-anchor="middle" fill="#cbd5e1" font-size="10">no contact</text>
+        </g>
+        <!-- cooperation link (visible only for mutual silence) -->
+        <g data-k="pact" transform="translate(320,248)" style="transition:opacity .4s">
+          <path d="M-30 0L-12 -9L0 0L12 -9L30 0L12 11L0 2L-12 11Z" fill="#4ade80"/>
+          <text y="27" text-anchor="middle" fill="#bbf7d0" font-size="10">cooperation</text>
+        </g>
+        <text x="152" y="34" text-anchor="middle" fill="#bfdbfe" font-weight="700">CELL A · INTERROGATION</text>
+        <text x="488" y="34" text-anchor="middle" fill="#fed7aa" font-weight="700">CELL B · INTERROGATION</text>
+        <text data-k="yrs1" x="152" y="312" text-anchor="middle" fill="#fff" font-weight="700" font-size="16"></text>
+        <text data-k="yrs2" x="488" y="312" text-anchor="middle" fill="#fff" font-weight="700" font-size="16"></text>
+      </svg>`;
+function posePD(q, i, j, g) {
+  const say = [['…', 'stays silent'], ['“It was them!”', 'betrays the partner']];
+  const years = v => v < 0 ? `${fmt(-v)} year${v === -1 ? '' : 's'} in prison` : v === 0 ? 'Walks free' : `Reward of ${fmt(v)}`;
+  [i, j].forEach((s, p) => {
+    const line = say[s] || ['…', clip((p ? g.cols : g.rows)[s])];
+    q(`say${p + 1}a`).textContent = line[0];
+    q(`say${p + 1}b`).textContent = line[1];
+    q(`mouth${p + 1}`).setAttribute('d', s === 1 ? 'M-8 9Q0 19 9 9Z' : 'M-7 11H8');
+    q(`yrs${p + 1}`).textContent = years(p ? g.B[i][j] : g.A[i][j]);
+  });
+  q('pact').style.opacity = i === 0 && j === 0 ? 1 : 0.12;
+}
+
+/* ---------- 2. Coordination: two friends at a crossroads ---------- */
+const ART_COORD = svgOpen('Two people choosing between two meeting places at a crossroads') + `
+  <g stroke="#475569" stroke-width="46" stroke-linecap="round" fill="none"><path d="M320 290V210M320 210L120 130M320 210L520 130"/></g>
+  <g stroke="#cbd5e1" stroke-width="3" stroke-dasharray="10 12" fill="none"><path d="M320 290V210L120 130M320 210L520 130"/></g>
+  <!-- A: fountain -->
+  <g stroke="#0f172a" stroke-width="3"><ellipse cx="112" cy="116" rx="62" ry="16" fill="#38bdf8"/><path d="M104 116V78H120V116Z" fill="#94a3b8"/><ellipse cx="112" cy="78" rx="28" ry="8" fill="#7dd3fc"/></g>
+  <g class="a-bob" stroke="#bae6fd" stroke-width="4" fill="none" stroke-linecap="round"><path d="M112 70Q96 40 84 74M112 70Q128 40 140 74M112 68V46"/></g>
+  ${sign(112, 12, 'A · FOUNTAIN', 128)}
+  <!-- B: clock tower -->
+  <g stroke="#0f172a" stroke-width="3"><rect x="504" y="60" width="48" height="68" fill="#d6bfa3"/><path d="M498 60L528 38L558 60Z" fill="#b45309"/><circle cx="528" cy="80" r="15" fill="#fff"/></g>
+  <path class="a-spin" style="transform-origin:528px 80px" d="M528 80V69" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M528 80H536" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+  ${sign(528, 8, 'B · CLOCK TOWER', 140)}
+  <!-- signpost -->
+  <g stroke="#0f172a" stroke-width="3"><rect x="316" y="112" width="8" height="66" fill="#a16207"/><path d="M320 116H280L268 127L280 138H320Z" fill="#fde68a"/><path d="M320 140H360L372 151L360 162H320Z" fill="#fde68a"/></g>
+  <g font-weight="800" font-size="14" text-anchor="middle" fill="#172033"><text x="296" y="132">A</text><text x="344" y="156">B</text></g>
+  ${mover('m1', FIG1)}${mover('m2', FIG2)}
+  <text data-k="meet" x="320" y="42" text-anchor="middle" font-size="18" font-weight="800"></text>` + svgCaption;
+function poseCoord(q, i, j, g) {
+  const spot = (s, p) => s === 0 ? [p ? 196 : 134, p ? 158 : 138] : s === 1 ? [p ? 506 : 444, p ? 138 : 158] : [p ? 355 : 285, 196];
+  place(q, 'm1', ...spot(i, 0)); place(q, 'm2', ...spot(j, 1));
+  const m = q('meet');
+  m.textContent = i === j ? 'They meet!' : 'They miss each other';
+  m.setAttribute('fill', i === j ? '#4ade80' : '#f87171');
+  caption(q, i, j, g);
+}
+
+/* ---------- 3. Battle of the Sexes: concert or football ---------- */
+const ART_BOS = svgOpen('A couple choosing between a concert and a football match') + `
+  <!-- concert stage -->
+  <path d="M56 44L10 220H150Z" fill="#c084fc" opacity=".22" class="a-glow"/><path d="M176 44L90 220H228Z" fill="#f0abfc" opacity=".18" class="a-glow"/>
+  <g stroke="#0f172a" stroke-width="3"><rect x="24" y="210" width="196" height="22" fill="#7e22ce"/><rect x="30" y="146" width="36" height="64" fill="#334155"/><rect x="178" y="146" width="36" height="64" fill="#334155"/>
+    <circle cx="48" cy="164" r="9" fill="#64748b"/><circle cx="48" cy="192" r="11" fill="#64748b"/><circle cx="196" cy="164" r="9" fill="#64748b"/><circle cx="196" cy="192" r="11" fill="#64748b"/>
+    <path d="M122 210V150" stroke="#cbd5e1" stroke-width="5"/><circle cx="122" cy="142" r="11" fill="#e2e8f0"/></g>
+  <g class="a-bob" fill="#f5d0fe" font-size="30"><text x="78" y="120">♪</text><text x="146" y="100">♫</text></g>
+  ${sign(122, 16, 'CONCERT')}
+  <!-- football pitch -->
+  <g stroke="#0f172a" stroke-width="3"><rect x="420" y="150" width="196" height="82" rx="6" fill="#15803d"/></g>
+  <g stroke="#f8fafc" stroke-width="4" fill="none"><path d="M462 190V96H574V190"/><path d="M462 112H574M490 96V150M518 96V150M546 96V150" stroke-width="1.5" opacity=".7"/></g>
+  <g class="a-bob"><circle cx="518" cy="202" r="18" fill="#fff" stroke="#0f172a" stroke-width="3"/><path d="M518 192L527 199L524 209H512L509 199Z" fill="#0f172a"/></g>
+  ${sign(518, 16, 'FOOTBALL')}
+  ${mover('m1', FIG1 + '<circle cx="-30" cy="-34" r="17" fill="#fff"/><circle cx="-16" cy="-18" r="4" fill="#fff"/><text x="-30" y="-27" text-anchor="middle" font-size="21" fill="#7e22ce">♪</text>')}
+  ${mover('m2', FIG2 + '<circle cx="30" cy="-34" r="17" fill="#fff"/><circle cx="16" cy="-18" r="4" fill="#fff"/><circle cx="30" cy="-34" r="9" fill="#fff" stroke="#0f172a" stroke-width="2.5"/><path d="M30 -39L35 -35L33 -30H27L25 -35Z" fill="#0f172a"/>')}
+  <text data-k="meet" x="320" y="276" text-anchor="middle" font-size="17" font-weight="800"></text>` + svgCaption;
+function poseBoS(q, i, j, g) {
+  const spot = (s, p) => s === 0 ? [p ? 184 : 74, 178] : s === 1 ? [p ? 576 : 460, 178] : [p ? 360 : 280, 178];
+  place(q, 'm1', ...spot(i, 0)); place(q, 'm2', ...spot(j, 1));
+  const m = q('meet');
+  m.textContent = i === j ? '♥ Together' : 'Apart tonight';
+  m.setAttribute('fill', i === j ? '#4ade80' : '#f87171');
+  caption(q, i, j, g);
+}
+
+/* ---------- 4. Matching Pennies: two players across a table ---------- */
+const coin = (key, x, ring) => `<g transform="translate(${x},184)"><g data-k="${key}" class="coin"><circle r="34" fill="#facc15" stroke="${ring}" stroke-width="6"/><circle r="24" fill="none" stroke="#a16207" stroke-width="2.5"/>
+  <text data-k="${key}t" y="11" text-anchor="middle" font-size="31" font-weight="900" fill="#713f12">H</text></g></g>`;
+const ART_MP = svgOpen('Two players across a table, each choosing heads or tails') + `
+  <circle class="a-glow" cx="320" cy="120" r="120" fill="#fde68a" opacity=".16"/>
+  <path d="M320 0V42" stroke="#94a3b8" stroke-width="3"/><path d="M292 66L306 42H334L348 66Z" fill="#475569" stroke="#0f172a" stroke-width="3"/>
+  <g transform="translate(76,126) scale(1.25)">${FIG1}</g><g transform="translate(564,126) scale(1.25)">${FIG2}</g>
+  <g stroke="#0f172a" stroke-width="3"><rect x="128" y="206" width="384" height="22" rx="8" fill="#a16207"/><rect x="154" y="228" width="16" height="58" fill="#854d0e"/><rect x="470" y="228" width="16" height="58" fill="#854d0e"/></g>
+  <path d="M108 188Q150 200 190 190M532 188Q490 200 450 190" stroke="#f1c27d" stroke-width="11" fill="none" stroke-linecap="round"/>
+  ${coin('c1', 226, '#2563eb')}${coin('c2', 414, '#ea580c')}
+  <text data-k="meet" x="320" y="104" text-anchor="middle" font-size="19" font-weight="800" fill="#fff"></text>
+  <text data-k="win" x="320" y="128" text-anchor="middle" font-size="14" font-weight="700"></text>` + svgCaption;
+function poseMP(q, i, j, g) {
+  [['c1', g.rows[i]], ['c2', g.cols[j]]].forEach(([k, name]) => {
+    q(k + 't').textContent = (name.trim()[0] || '?').toUpperCase();
+    const el = q(k);
+    el.classList.remove('flip'); void el.getBoundingClientRect(); el.classList.add('flip');
+  });
+  q('meet').textContent = g.rows[i] === g.cols[j] ? 'The coins match' : 'The coins differ';
+  const d = g.A[i][j] - g.B[i][j], w = q('win');
+  w.textContent = d > 0 ? 'Player 1 comes out ahead' : d < 0 ? 'Player 2 comes out ahead' : 'Neither is ahead';
+  w.setAttribute('fill', d > 0 ? '#93c5fd' : d < 0 ? '#fdba74' : '#cbd5e1');
+  caption(q, i, j, g);
+}
+
+/* ---------- 5. Stag Hunt ---------- */
+const tree = (x, y, s) => `<g transform="translate(${x},${y}) scale(${s})" stroke="#0f172a" stroke-width="3"><rect x="-6" y="20" width="12" height="26" fill="#854d0e"/><path d="M0 -40L30 26H-30Z" fill="#166534"/></g>`;
+const ART_STAG = svgOpen('Two hunters choosing between a stag and a hare') + `
+  <rect x="12" y="232" width="616" height="48" rx="10" fill="#365314"/>
+  ${tree(50, 90, 1.2)}${tree(214, 74, .9)}${tree(432, 82, 1)}${tree(592, 96, 1.2)}
+  <g class="a-bob" stroke="#0f172a" stroke-width="3"><path d="M96 128H168Q184 130 182 150L176 182H166L162 160H124L118 182H108L106 152Q92 146 96 128Z" fill="#b45309"/>
+    <circle cx="178" cy="112" r="17" fill="#b45309"/></g>
+  <g stroke="#fde68a" stroke-width="5" fill="none" stroke-linecap="round"><path d="M172 96Q160 70 142 68M162 82L166 62M188 96Q200 70 220 68M198 82L196 62"/></g>
+  <circle cx="183" cy="110" r="3" fill="#0f172a"/>${sign(140, 20, 'STAG · big prize', 150)}
+  <g class="a-bob" stroke="#0f172a" stroke-width="3" fill="#e2e8f0"><ellipse cx="500" cy="162" rx="30" ry="20"/><circle cx="527" cy="142" r="15"/><path d="M520 130Q508 94 522 96Q532 100 529 130M532 130Q540 96 551 102Q556 114 539 134"/><circle cx="470" cy="160" r="8"/></g>
+  <circle cx="532" cy="140" r="2.5" fill="#0f172a"/>${sign(500, 20, 'HARE · safe', 128)}
+  ${mover('m1', FIG1 + '<path d="M34 10Q54 36 34 62M34 10V62" stroke="#fde68a" stroke-width="4" fill="none"/>')}
+  ${mover('m2', FIG2 + '<path d="M-34 10Q-54 36 -34 62M-34 10V62" stroke="#fde68a" stroke-width="4" fill="none"/>')}
+  <text data-k="meet" x="320" y="110" text-anchor="middle" font-size="16" font-weight="800" fill="#fff"></text>` + svgCaption;
+function poseStag(q, i, j, g) {
+  const spot = (s, p) => s === 0 ? [p ? 224 : 80, 202] : s === 1 ? [p ? 560 : 424, 202] : [p ? 356 : 284, 202];
+  place(q, 'm1', ...spot(i, 0)); place(q, 'm2', ...spot(j, 1));
+  q('meet').textContent = i === 0 && j === 0 ? 'Team hunt!' : i === 1 && j === 1 ? 'Each takes a hare' : 'Not coordinated';
+  caption(q, i, j, g);
+}
+
+/* ---------- 6. Chicken ---------- */
+const car = (color, dir) => `<g transform="scale(${dir},1)" stroke="#0f172a" stroke-width="3"><path d="M-52 4V-12L-34 -16L-18 -32H14L32 -14L52 -9V4Z" fill="${color}"/>
+  <path d="M-14 -27H0V-15H-26ZM6 -27H12L24 -15H6Z" fill="#bae6fd"/><circle cx="-30" cy="6" r="12" fill="#334155"/><circle cx="30" cy="6" r="12" fill="#334155"/></g>`;
+const ART_CHICKEN = svgOpen('Two cars driving toward each other') + `
+  <rect x="12" y="98" width="616" height="148" fill="#475569"/><path d="M12 98H628M12 246H628" stroke="#e2e8f0" stroke-width="4"/>
+  <path class="a-road" d="M12 172H628" stroke="#fde68a" stroke-width="5" stroke-dasharray="26 22"/>
+  <g data-k="boom" style="transition:opacity .4s"><path class="a-glow" d="M320 120L333 150L366 138L351 168L386 180L350 190L362 222L332 204L318 236L306 204L274 218L290 188L254 174L290 166L276 134L308 150Z" fill="#facc15" stroke="#dc2626" stroke-width="4"/></g>
+  ${mover('m1', car('#2563eb', 1))}${mover('m2', car('#ea580c', -1))}
+  ${sign(320, 30, 'WHO SWERVES FIRST?', 190)}
+  <text data-k="meet" x="320" y="276" text-anchor="middle" font-size="17" font-weight="800" fill="#fff"></text>` + svgCaption;
+function poseChicken(q, i, j, g) {
+  place(q, 'm1', i === 0 ? 170 : 258, i === 0 ? 220 : 178);
+  place(q, 'm2', j === 0 ? 470 : 382, j === 0 ? 120 : 178);
+  const crash = i === 1 && j === 1;
+  q('boom').style.opacity = crash ? 1 : 0;
+  q('meet').textContent = crash ? 'Crash!' : i === 0 && j === 0 ? 'Both swerve' : 'One backs down';
+  caption(q, i, j, g);
+}
+
+/* ---------- 7. Rock Paper Scissors ---------- */
+const hand = (key, color) => `<g stroke="#0f172a" stroke-width="3" stroke-linejoin="round">
+  <rect x="-64" y="-24" width="44" height="48" rx="8" fill="${color}"/>
+  <g data-k="${key}0" fill="#f1c27d"><path d="M-22 -30Q-18 -46 -2 -40Q10 -50 22 -38Q38 -40 38 -20V18Q30 38 4 36Q-22 36 -22 14Z"/><path d="M-2 -40V-16M18 -40V-16" fill="none"/></g>
+  <g data-k="${key}1" fill="#f1c27d"><path d="M-22 -26H62Q72 -19 62 -12H34H72Q82 -5 72 2H34H66Q76 9 66 16H30H50Q60 23 50 30H-22Z"/></g>
+  <g data-k="${key}2" fill="#f1c27d"><path d="M6 -14L70 -42Q82 -40 76 -28L26 -2L78 12Q84 26 70 26L10 16V30H-22V-24Z"/></g>
+  <g data-k="${key}3"><circle cx="6" r="30" fill="#f1c27d"/><text x="6" y="11" text-anchor="middle" font-size="32" font-weight="900" fill="#0f172a" stroke="none">?</text></g></g>`;
+const ART_RPS = svgOpen('Two hands playing rock paper scissors') + `
+  <circle class="a-glow" cx="320" cy="164" r="86" fill="#a78bfa" opacity=".2"/>
+  <g transform="translate(170,170) scale(1.35)"><g class="a-shake">${hand('h1', '#2563eb')}</g></g>
+  <g transform="translate(470,170) scale(-1.35,1.35)"><g class="a-shake">${hand('h2', '#ea580c')}</g></g>
+  <text x="320" y="176" text-anchor="middle" font-size="30" font-weight="900" fill="#e2e8f0">VS</text>
+  ${sign(320, 30, 'ROCK · PAPER · SCISSORS', 230)}
+  <text data-k="meet" x="320" y="276" text-anchor="middle" font-size="17" font-weight="800" fill="#fff"></text>` + svgCaption;
+function poseRPS(q, i, j, g) {
+  [i, j].forEach((s, p) => [0, 1, 2, 3].forEach(k => q(`h${p + 1}${k}`).style.display = k === Math.min(s, 3) ? '' : 'none'));
+  const d = g.A[i][j] - g.B[i][j];
+  q('meet').textContent = d > 0 ? 'Player 1 wins the round' : d < 0 ? 'Player 2 wins the round' : 'Draw';
+  caption(q, i, j, g);
+}
+
+/* ---------- 8. Investment game (dominant strategies) ---------- */
+const firm = (key, x, color) => `<g transform="translate(${x},0)" stroke="#0f172a" stroke-width="3">
+  <rect x="-80" y="106" width="70" height="140" fill="${color}"/><g fill="#e2e8f0">${[0, 1, 2, 3].map(r => `<rect x="-68" y="${120 + r * 28}" width="16" height="16"/><rect x="-38" y="${120 + r * 28}" width="16" height="16"/>`).join('')}</g>
+  <g data-k="${key}0" class="a-bob"><rect x="10" y="196" width="18" height="50" fill="#4ade80"/><rect x="36" y="166" width="18" height="80" fill="#4ade80"/><rect x="62" y="128" width="18" height="118" fill="#4ade80"/><path d="M12 150L70 98M70 98H48M70 98V120" stroke="#fde68a" stroke-width="6" fill="none"/></g>
+  <g data-k="${key}1"><rect x="10" y="190" width="18" height="56" fill="#cbd5e1"/><rect x="36" y="190" width="18" height="56" fill="#cbd5e1"/><rect x="62" y="190" width="18" height="56" fill="#cbd5e1"/><path d="M12 164H80" stroke="#fde68a" stroke-width="6"/></g>
+  <g data-k="${key}2"><rect x="12" y="160" width="46" height="86" fill="#7f1d1d"/><circle cx="48" cy="204" r="4" fill="#fde68a"/><path d="M36 134H84M84 134L68 122M84 134L68 146" stroke="#f87171" stroke-width="6" fill="none"/></g></g>`;
+const ART_INVEST = svgOpen('Two companies deciding whether to invest, hold or exit') + `
+  <path d="M20 246H620" stroke="#94a3b8" stroke-width="4"/>
+  ${firm('f1', 170, '#2563eb')}${firm('f2', 462, '#ea580c')}
+  ${sign(320, 30, 'MARKET DECISION', 180)}
+  <text data-k="meet" x="320" y="276" text-anchor="middle" font-size="16" font-weight="800" fill="#fff"></text>` + svgCaption;
+function poseInvest(q, i, j, g) {
+  [i, j].forEach((s, p) => [0, 1, 2].forEach(k => q(`f${p + 1}${k}`).style.display = k === Math.min(s, 2) ? '' : 'none'));
+  q('meet').textContent = `Combined value ${fmt(g.A[i][j] + g.B[i][j])}`;
+  caption(q, i, j, g);
+}
+
+/* ---------- 9. Custom matrix lab ---------- */
+const ART_LAB = svgOpen('A design bench showing a payoff grid') + `
+  <g transform="translate(78,130)">${FIG1}</g><g transform="translate(562,130)">${FIG2}</g>
+  <rect x="150" y="24" width="340" height="256" rx="12" fill="#0f172a" stroke="#94a3b8" stroke-width="3"/>
+  <g data-k="grid"></g>
+  <g class="a-bob" stroke="#0f172a" stroke-width="3"><path d="M56 238L90 204L102 216L68 250L52 254Z" fill="#facc15"/></g>
+  <text data-k="meet" x="320" y="296" text-anchor="middle" font-size="13" fill="#cbd5e1"></text>` + svgCaption;
+function poseLab(q, i, j, g) {
+  const w = 312 / g.n, h = 228 / g.m;
+  let s = '';
+  for (let r = 0; r < g.m; r++) for (let c = 0; c < g.n; c++)
+    s += `<rect x="${164 + c * w + 2}" y="${38 + r * h + 2}" width="${w - 4}" height="${h - 4}" rx="4" fill="${r === i && c === j ? '#fde68a' : r === i ? '#1d4ed8' : c === j ? '#c2410c' : '#334155'}"/>`;
+  q('grid').innerHTML = s;
+  q('meet').textContent = `${g.m} × ${g.n} game`;
+  caption(q, i, j, g);
+}
+
+/* ---------- configuration objects ---------- */
+const bothPlayers = (a, b) => [{name:'Player 1', role:a}, {name:'Player 2', role:b}];
+const sameCells = M => M.map((r, i) => r.map((v, j) => [v, M[j][i]]));
+
+const GAMES = [
+  {id:'pd', tag:'Game A', name:'Prisoner\'s Dilemma', blurb:'Two suspects, separate rooms: stay silent or betray?',
+    scenario:'Two suspects are arrested and interrogated separately. Neither knows what the other will say.',
+    rules:['Choose at the same time, with no communication.', 'Cooperate means staying silent (cooperating with your partner). Defect means betraying them.', 'Payoffs are prison years written as negative numbers.'],
+    objective:'Each prisoner wants the highest payoff for themselves, which means the fewest years.',
+    players:bothPlayers('First suspect', 'Second suspect'), strategies:[['Cooperate','Defect'], ['Cooperate','Defect']],
+    payoffs:[[[-1,-1],[-3,0]], [[0,-3],[-2,-2]]], art:ART_PD, pose:posePD, init:[[55,45], [40,60]]},
+  {id:'coord', tag:'Game B', name:'Coordination Game', blurb:'Two friends without phones must pick the same meeting place.',
+    scenario:'Two friends agreed to meet but forgot to say where. At the crossroads each heads for the fountain (A) or the clock tower (B).',
+    rules:['Both choose at the same time.', 'Meeting is worth something; missing each other is worth nothing.', 'The fountain has a café, so meeting there is nicer.'],
+    objective:'Each friend wants to end up at the same place as the other, ideally the fountain.',
+    players:bothPlayers('First friend', 'Second friend'), strategies:[['Choose A','Choose B'], ['Choose A','Choose B']],
+    payoffs:[[[2,2],[0,0]], [[0,0],[1,1]]], art:ART_COORD, pose:poseCoord, init:[[55,45], [40,60]]},
+  {id:'bos', tag:'Game C', name:'Battle of the Sexes', blurb:'A couple wants an evening together but prefers different events.',
+    scenario:'A couple wants to spend the evening together. Player 1 would rather attend the concert; Player 2 would rather watch the football.',
+    rules:['Both choose an event at the same time.', 'Being apart is worth nothing to either.', 'Being together is good, and better at your favourite event.'],
+    objective:'Each wants to be together, preferably at their own favourite event.',
+    players:bothPlayers('Prefers the concert', 'Prefers football'), strategies:[['Concert','Football'], ['Concert','Football']],
+    payoffs:[[[3,2],[0,0]], [[0,0],[2,3]]], art:ART_BOS, pose:poseBoS, init:[[70,30], [55,45]]},
+  {id:'mp', tag:'Game D', name:'Matching Pennies', blurb:'One player wants the coins to match, the other wants them to differ.',
+    scenario:'Two players each secretly turn a coin to heads or tails, then reveal them together.',
+    rules:['If the coins match, Player 1 wins 1 from Player 2.', 'If they differ, Player 2 wins 1 from Player 1.'],
+    objective:'Player 1 wants a match; Player 2 wants a mismatch. One side\'s gain is the other\'s loss.',
+    players:bothPlayers('Matcher', 'Mismatcher'), strategies:[['Heads','Tails'], ['Heads','Tails']],
+    payoffs:[[[1,-1],[-1,1]], [[-1,1],[1,-1]]], art:ART_MP, pose:poseMP, init:[[70,30], [60,40]]},
+  {id:'stag', tag:'More', name:'Stag Hunt', blurb:'Hunt the stag together, or grab a safe hare alone?',
+    scenario:'Two hunters choose their quarry. A stag feeds both well but needs two people; a hare can be caught alone.',
+    rules:['Hunting stag alone catches nothing.', 'A hare is a modest, guaranteed meal.'],
+    objective:'Each wants the most food, while unsure whether the partner can be trusted.',
+    players:bothPlayers('First hunter', 'Second hunter'), strategies:[['Stag','Hare'], ['Stag','Hare']],
+    payoffs:sameCells([[4,0], [3,3]]), art:ART_STAG, pose:poseStag, init:[[60,40], [60,40]]},
+  {id:'chicken', tag:'More', name:'Chicken', blurb:'Two drivers head for each other. Who swerves?',
+    scenario:'Two drivers race toward each other. Whoever swerves loses face; if neither does, they crash.',
+    rules:['Both commit at the same moment.', 'Winning is nice, backing down costs a little, crashing costs a lot.'],
+    objective:'Each wants the other to swerve first.',
+    players:bothPlayers('Blue driver', 'Orange driver'), strategies:[['Swerve','Straight'], ['Swerve','Straight']],
+    payoffs:sameCells([[0,-1], [2,-10]]), art:ART_CHICKEN, pose:poseChicken, init:[[40,60], [60,40]]},
+  {id:'rps', tag:'More', name:'Rock Paper Scissors', blurb:'Three moves in a circle, each beating one other.',
+    scenario:'Two players throw a hand shape at the same time.',
+    rules:['Rock beats Scissors, Scissors beats Paper, Paper beats Rock.', 'Win +1, lose −1, draw 0.'],
+    objective:'Beat the opponent\'s throw.',
+    players:bothPlayers('Blue hand', 'Orange hand'), strategies:[['Rock','Paper','Scissors'], ['Rock','Paper','Scissors']],
+    payoffs:sameCells([[0,-1,1], [1,0,-1], [-1,1,0]]), art:ART_RPS, pose:poseRPS, init:[[50,30,20], [20,30,50]]},
+  {id:'invest', tag:'More', name:'Investment Game', blurb:'Two firms choose to invest, hold or exit a growing market.',
+    scenario:'Two companies in a growing market each decide how to position themselves.',
+    rules:['Each chooses Invest, Hold or Exit at the same time.', 'Investing pays more than the alternatives whatever the rival does.'],
+    objective:'Each firm wants the highest value for itself.',
+    players:bothPlayers('Blue firm', 'Orange firm'), strategies:[['Invest','Hold','Exit'], ['Invest','Hold','Exit']],
+    payoffs:sameCells([[6,7,8], [4,5,6], [2,3,4]]), art:ART_INVEST, pose:poseInvest, init:[[30,35,35], [35,30,35]]},
+  {id:'lab', tag:'Lab', name:'Custom Matrix Lab', blurb:'Design your own game, from 2×2 up to 10×10.',
+    scenario:'A blank workbench. Give the players their own strategies and payoffs.',
+    rules:['Two players choose at the same time.', 'Pick any size from 2×2 to 10×10, with different counts per player.'],
+    objective:'Each player maximises their own number in the chosen cell.',
+    players:bothPlayers('Row player', 'Column player'), strategies:[['A','B','C'], ['K','L','M']],
+    payoffs:[[[0,3],[3,8],[6,3]], [[7,5],[1,2],[5,9]], [[4,7],[9,6],[4,5]]], art:ART_LAB, pose:poseLab, init:null}
+];
+const GAME = Object.fromEntries(GAMES.map(g => [g.id, g]));
+
+/* Draw (or refresh) a game's illustration inside `host` for profile (i, j). */
+let artSerial = 0;
+function drawArt(host, id, game, [i, j]) {
+  const cfg = GAME[id], q = k => host.querySelector(`[data-k="${k}"]`);
+  if (host.dataset.game !== id) {
+    host.classList.remove('anim');
+    host.dataset.game = id;
+    host.innerHTML = cfg.art.split('{U}').join(++artSerial);
+    cfg.pose(q, i, j, game);
+    void host.offsetWidth;
+    requestAnimationFrame(() => host.classList.add('anim'));
+    return;
+  }
+  cfg.pose(q, i, j, game);
+}
+
+/* =====================================================================
+   SECTION D — PAYOFF MATRIX COMPONENT (any m × n)
+   ===================================================================== */
+function createMatrix(hostId, msgId, opts) {
+  const host = $(hostId), msg = $(msgId);
+  let game = null, shape = '', cells = [], inputs = [];
+
+  function build() {
+    const g = game;
+    let h = `<div class="mx-wrap"><table class="mx${g.m > 5 || g.n > 5 ? ' big' : ''}"><thead><tr><th class="corner"><span class="p1">P1 ↓</span><br><span class="p2">P2 →</span></th>`;
+    for (let j = 0; j < g.n; j++) h += `<th data-col="${j}"><input class="name c" data-k="c" data-j="${j}" maxlength="16" aria-label="Player 2 strategy ${j + 1} name"></th>`;
+    h += '</tr></thead><tbody>';
+    for (let i = 0; i < g.m; i++) {
+      h += `<tr><th data-row="${i}"><input class="name r" data-k="r" data-i="${i}" maxlength="16" aria-label="Player 1 strategy ${i + 1} name"></th>`;
+      for (let j = 0; j < g.n; j++) h += `<td class="cell" tabindex="0" data-i="${i}" data-j="${j}"><span class="tag"></span><span class="tag2"></span><div class="pair">(<input class="pv a" data-k="A" data-i="${i}" data-j="${j}">,<input class="pv b" data-k="B" data-i="${i}" data-j="${j}">)</div></td>`;
+      h += '</tr>';
+    }
+    host.innerHTML = h + '</tbody></table></div>';
+    cells = [...host.querySelectorAll('.cell')];
+    inputs = [...host.querySelectorAll('input')];
+  }
+
+  const current = el => {
+    const k = el.dataset.k, i = +el.dataset.i, j = +el.dataset.j;
+    if (k === 'r') return game.rows[i];
+    if (k === 'c') return game.cols[j];
+    return raw(game[k][i][j]);
+  };
+
+  host.addEventListener('input', e => {
+    const el = e.target, k = el.dataset.k;
+    if (k === 'r' || k === 'c') {
+      const name = el.value.trim();
+      el.classList.toggle('invalid', !name);
+      if (!name) { msg.textContent = 'Strategy names cannot be empty.'; return; }
+      msg.textContent = '';
+      (k === 'r' ? game.rows : game.cols)[+(k === 'r' ? el.dataset.i : el.dataset.j)] = name;
+      opts.onEdit('name');
+    } else if (k === 'A' || k === 'B') {
+      const p = parseNum(el.value);
+      el.classList.toggle('invalid', !p.ok);
+      if (!p.ok) { msg.textContent = p.msg + ' The last valid value is still in use.'; return; }
+      msg.textContent = '';
+      game[k][+el.dataset.i][+el.dataset.j] = p.v;
+      opts.onEdit('value');
+    }
+  });
+  host.addEventListener('focusout', e => {          // revert invalid entries
+    const el = e.target;
+    if (el.tagName === 'INPUT') { el.value = current(el); el.classList.remove('invalid'); msg.textContent = ''; }
+  });
+  const pick = e => { const td = e.target.closest('.cell'); if (td) opts.onSelect(+td.dataset.i, +td.dataset.j); };
+  host.addEventListener('click', pick);
+  host.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); pick(e); }
+  });
+
+  return {
+    /* view = {a, sel, showBR, showNE, line:{who,idx}, targets:Set} */
+    render(g, view) {
+      const s = g.m + 'x' + g.n;
+      game = g;
+      if (s !== shape) { shape = s; build(); }
+      inputs.forEach(el => {
+        if (document.activeElement !== el) { el.value = current(el); el.classList.remove('invalid'); }
+        if (el.dataset.k === 'A' || el.dataset.k === 'B')
+          el.setAttribute('aria-label', `Player ${el.dataset.k === 'A' ? 1 : 2} payoff at ${g.rows[el.dataset.i]}, ${g.cols[el.dataset.j]}`);
+      });
+      const {a, sel, showBR = true, showNE = true, line, targets} = view;
+      cells.forEach(td => {
+        const i = +td.dataset.i, j = +td.dataset.j;
+        const ne = a.br1[i][j] && a.br2[i][j], key = i + ',' + j;
+        td.classList.toggle('br1', showBR && a.br1[i][j]);
+        td.classList.toggle('br2', showBR && a.br2[i][j]);
+        td.classList.toggle('ne', showNE && ne);
+        td.classList.toggle('dim', !(showNE && ne));
+        td.classList.toggle('sel', !!sel && sel[0] === i && sel[1] === j);
+        td.classList.toggle('line', !!line && (line.who === 2 ? j === line.idx : i === line.idx));
+        td.classList.toggle('target', !!targets && targets.has(key));
+        td.querySelector('.tag').textContent = showNE && ne ? 'NASH' : '';
+        td.querySelector('.tag2').textContent = targets && targets.has(key) ? 'BEST' : '';
+      });
+      host.querySelectorAll('th[data-row]').forEach(t => t.classList.toggle('hl', !!sel && +t.dataset.row === sel[0]));
+      host.querySelectorAll('th[data-col]').forEach(t => t.classList.toggle('hl', !!sel && +t.dataset.col === sel[1]));
+    }
+  };
+}
+
+/* =====================================================================
+   SECTION E — EXPLANATION GENERATORS
+   ===================================================================== */
+/* Explain one player's deviations from profile (i,j). */
+function deviation(g, i, j, player) {
+  const own = player === 1 ? i : j, count = player === 1 ? g.m : g.n;
+  const U = s => player === 1 ? g.A[s][j] : g.B[i][s];
+  const name = s => player === 1 ? n1(g, s) : n2(g, s);
+  const others = GT.range(count).filter(s => s !== own);
+  const best = Math.max(...others.map(U)), bestS = others.filter(s => U(s) === best);
+  const who = `<span class="p${player}">Player ${player}</span>`;
+  const gain = best - U(own);
+  const bestNames = bestS.map(name).join(' or ');
+  if (gain > 1e-9) return {gain, text: `${who} <b>would deviate</b>: switching from ${name(own)} (${fmt(U(own))}) to ${bestNames} gives ${fmt(best)}, a gain of ${fmt(gain)}.`};
+  if (gain > -1e-9) return {gain: 0, text: `${who} cannot gain: the best alternative, ${bestNames}, also pays ${fmt(best)}. This is a tie, so the equilibrium is only weak.`};
+  return {gain, text: `${who} loses by deviating: ${name(own)} pays ${fmt(U(own))}, while the best alternative, ${bestNames}, pays only ${fmt(best)}.`};
+}
+
+function profileHTML(g, a, [i, j]) {
+  const ne = a.br1[i][j] && a.br2[i][j];
+  const dom = a.dominator([i, j]);
+  const total = g.A[i][j] + g.B[i][j];
+  return `<div class="eq" style="border-left-color:${ne ? 'var(--ne)' : '#94a3b8'}">
+    <p><b>(${n1(g, i)}, ${n2(g, j)})</b> → payoffs (<span class="p1">${fmt(g.A[i][j])}</span>, <span class="p2">${fmt(g.B[i][j])}</span>), total ${fmt(total)}</p>
+    <span class="badge ${ne ? 'ne' : ''}">${ne ? 'Nash equilibrium' : 'Not an equilibrium'}</span>
+    ${a.br1[i][j] ? '<span class="badge br">P1 is best-responding</span>' : ''}
+    ${a.br2[i][j] ? '<span class="badge br">P2 is best-responding</span>' : ''}
+    ${total >= a.maxTotal - 1e-9 ? '<span class="badge">Highest total payoff</span>' : ''}
+    <ul><li>${deviation(g, i, j, 1).text}</li><li>${deviation(g, i, j, 2).text}</li></ul>
+    <p class="small muted">${dom ? `Pareto-inferior: (${esc(g.rows[dom[0]])}, ${esc(g.cols[dom[1]])}) makes at least one player better off and neither worse off.` : 'Pareto-efficient: no other cell helps one player without hurting the other.'}</p></div>`;
+}
+
+const mixText = (names, p, cls) => p.map((v, i) => v > 1e-7 ? `<span class="${cls}">${esc(names[i])}</span> ${fmt(v)}` : '').filter(Boolean).join(', ');
+
+function mixedHTML(g, e, k) {
+  const sup = p => GT.range(p.length).filter(i => p[i] > 1e-7);
+  const I = sup(e.x), J = sup(e.y);
+  const u1 = g.A.map(r => GT.dot(r, e.y)), u2 = g.cols.map((_, j) => GT.dot(g.B.map(r => r[j]), e.x));
+  const bars = (names, p, color) => barsHTML(names.map((n, i) => ({label:n, value:p[i], color, text:pct(p[i])})));
+  const ev = (names, u, p, color) => barsHTML(names.map((n, i) => ({label:n + (p[i] > 1e-7 ? ' (used)' : ''), value:u[i], color: p[i] > 1e-7 ? color : '#cbd5e1'})));
+  let work = '';
+  if (g.m === 2 && g.n === 2) {
+    const A = g.A, B = g.B;
+    work = `<div class="math">P2's q = P(${esc(g.cols[0])}) makes P1 indifferent:<br>
+      ${fmt(A[0][0])}·q + (${fmt(A[0][1])})·(1−q) = ${fmt(A[1][0])}·q + (${fmt(A[1][1])})·(1−q) ⇒ q = ${fmt(e.y[0])}<br>
+      P1's p = P(${esc(g.rows[0])}) makes P2 indifferent:<br>
+      ${fmt(B[0][0])}·p + (${fmt(B[1][0])})·(1−p) = ${fmt(B[0][1])}·p + (${fmt(B[1][1])})·(1−p) ⇒ p = ${fmt(e.x[0])}</div>`;
+  }
+  return `<div class="eq mixed"><h4>Mixed equilibrium ${k} <span class="badge">probabilities, not a single cell</span></h4>
+    <p>Player 1 plays: ${mixText(g.rows, e.x, 'p1')}<br>Player 2 plays: ${mixText(g.cols, e.y, 'p2')}<br>
+    Expected payoffs: (<span class="p1">${fmt(e.u1)}</span>, <span class="p2">${fmt(e.u2)}</span>)</p>${work}
+    <details ${k === 1 ? 'open' : ''}><summary>Why neither player benefits from deviating</summary>
+    <p class="small">Every strategy a player uses earns exactly the equilibrium value, and every unused strategy earns no more. So neither switching nor re-weighting helps.</p>
+    <h4>Player 1's probabilities</h4>${bars(g.rows, e.x, 'var(--p1)')}
+    <h4>Player 1's expected payoff per pure strategy against P2's mix (support: ${I.length})</h4>${ev(g.rows, u1, e.x, 'var(--p1)')}
+    <h4>Player 2's probabilities</h4>${bars(g.cols, e.y, 'var(--p2)')}
+    <h4>Player 2's expected payoff per pure strategy against P1's mix (support: ${J.length})</h4>${ev(g.cols, u2, e.y, 'var(--p2)')}
+    </details></div>`;
+}
+
+function compareHTML(g, a) {
+  const P = a.pure;
+  const val = (M, c) => M[c[0]][c[1]];
+  const m1 = Math.max(...P.map(c => val(g.A, c))), m2 = Math.max(...P.map(c => val(g.B, c)));
+  let h = `<h4>How the ${P.length} pure equilibria differ</h4><div class="scroll"><table class="data"><tr><th>Profile</th><th class="p1">P1</th><th class="p2">P2</th><th>Total</th><th>Character</th></tr>`;
+  P.forEach(c => {
+    const tags = [];
+    const x = val(g.A, c), y = val(g.B, c);
+    if (x === m1 && y === m2) tags.push('best equilibrium for both (payoff-dominant)');
+    else { if (x === m1) tags.push('P1\'s favourite'); if (y === m2) tags.push('P2\'s favourite'); }
+    if (!tags.length) tags.push('a compromise or inferior equilibrium');
+    h += `<tr><td>(${n1(g, c[0])}, ${n2(g, c[1])})</td><td>${fmt(x)}</td><td>${fmt(y)}</td><td>${fmt(x + y)}</td><td>${tags.join(', ')}</td></tr>`;
+  });
+  h += '</table></div>';
+  if (g.m === 2 && g.n === 2 && P.length === 2) {
+    const loss = ([i, j]) => (g.A[i][j] - g.A[1 - i][j]) * (g.B[i][j] - g.B[i][1 - j]);
+    const L = P.map(loss);
+    if (L[0] > 0 && L[1] > 0) h += Math.abs(L[0] - L[1]) < 1e-9
+      ? '<p class="small">Risk dominance: both are equally risky (equal products of deviation losses), so payoffs give no tie-breaker.</p>'
+      : `<p class="small">Risk dominance: (${esc(g.rows[P[L[0] > L[1] ? 0 : 1][0]])}, ${esc(g.cols[P[L[0] > L[1] ? 0 : 1][1]])}) is the safer choice when unsure of the opponent (product of deviation losses ${fmt(Math.max(...L))} vs ${fmt(Math.min(...L))}).</p>`;
+  }
+  return h + '<p class="small muted">Each is stable once reached, but nothing inside the game says which one players will coordinate on.</p>';
+}
+
+
+/* Typing triggers many edits; debounce the heavier text panels. */
+const timers = {};
+const later = (key, fn, ms = 180) => { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); };
+
+
+function renderMutual(g, a, [i, j]) {
+  $('br-mutual').innerHTML = `<p>A profile is a Nash equilibrium <b>exactly when</b> each strategy is a best response to the other:</p>
+    <div class="math">s₁ ∈ BR₁(s₂) &nbsp; and &nbsp; s₂ ∈ BR₂(s₁)</div>
+    <p>In the matrix, that is a cell whose blue <i>and</i> orange payoffs are both highlighted.</p>
+    <p>Selected (${n1(g, i)}, ${n2(g, j)}): P1 best-responding <b>${a.br1[i][j] ? '✓' : '✗'}</b>, P2 best-responding <b>${a.br2[i][j] ? '✓' : '✗'}</b> ⇒ <span class="badge ${a.br1[i][j] && a.br2[i][j] ? 'ne' : ''}">${a.br1[i][j] && a.br2[i][j] ? 'Nash equilibrium' : 'not an equilibrium'}</span></p>
+    <p class="small">All mutual best responses in this game: ${a.pure.length ? a.pure.map(([r, c]) => `(${esc(g.rows[r])}, ${esc(g.cols[c])})`).join(', ') : 'none (only mixed equilibria exist)'}.</p>`;
+}
+
+function playDynamics() {
+  const s = br;
+  stopDynamics();
+  const g = G();
+  let [i, j] = cur().sel, turn = 1, quiet = 0;
+  const seen = new Set(), log = [`Start at (${esc(g.rows[i])}, ${esc(g.cols[j])}).`];
+  s.path = true;
+  const show = end => {
+    $('br-log').innerHTML = `<ol class="small">${log.map(l => `<li>${l}</li>`).join('')}</ol>${end || ''}`;
+  };
+  const draw = () => {
+    const a = GT.analyze(g);
+    brMatrix.render(g, {a, sel: [i, j], targets: new Set([`${i},${j}`])});
+    renderMutual(g, a, [i, j]);
+    drawArt($('ov-art'), state.id, g, [i, j]);
+  };
+  const finish = html => { clearInterval(brTimer); brTimer = null; show(html); };
+  draw(); show();
+  brTimer = setInterval(() => {
+    const key = `${i},${j},${turn}`;
+    const b = turn === 1 ? GT.rowBest(g.A, j) : GT.colBest(g.B, i);
+    const now = turn === 1 ? i : j;
+    if (b.set.includes(now)) {
+      quiet++;
+      log.push(`P${turn} stays: already best-responding.`);
+    } else {
+      if (seen.has(key)) return finish('<p><span class="badge warn">Cycle detected</span> The same situation has come back, so this path loops forever. Cycling does not prove there is no equilibrium elsewhere, but pure best-response play will not find one from here.</p>');
+      seen.add(key);
+      quiet = 0;
+      const next = b.set[0];
+      if (turn === 1) i = next; else j = next;
+      log.push(`<span class="p${turn}">P${turn}</span> switches to ${esc((turn === 1 ? g.rows : g.cols)[next])} (payoff ${fmt(b.max)}).`);
+    }
+    turn = 3 - turn;
+    cur().sel = [i, j];
+    draw(); show();
+    if (quiet >= 2) finish(`<p><span class="badge ne">Equilibrium reached</span> Neither player wants to move from (${n1(g, i)}, ${n2(g, j)}).</p>`);
+  }, 800);
+}
+
+/* Best-response correspondences in (p, q) space for 2×2 games. */
+function renderCorrespondence(g, host) {
+  if (g.m !== 2 || g.n !== 2) { host.innerHTML = '<p class="muted">This plot needs a 2×2 game. Choose one on the source tab.</p>'; return; }
+  const X = p => 55 + p * 300, Y = q => 320 - q * 300;
+  /* difference in payoff for choosing the first strategy, as a function of the other's probability t */
+  const path = (hi, lo) => {   // returns points [t, ownProb]
+    const d = t => t * hi + (1 - t) * lo;
+    if (Math.abs(hi) < 1e-9 && Math.abs(lo) < 1e-9) return null;
+    const own = v => v > 0 ? 1 : 0;
+    if (hi * lo < 0) { const t = lo / (lo - hi); return [[0, own(lo)], [t, own(lo)], [t, own(hi)], [1, own(hi)]]; }
+    const o = own(d(0.5));
+    const pts = [[0, o], [1, o]];
+    if (Math.abs(lo) < 1e-9) pts.unshift([0, 1 - o]);
+    if (Math.abs(hi) < 1e-9) pts.push([1, 1 - o]);
+    return pts;
+  };
+  const p1 = path(g.A[0][0] - g.A[1][0], g.A[0][1] - g.A[1][1]);  // t = q, own = p
+  const p2 = path(g.B[0][0] - g.B[0][1], g.B[1][0] - g.B[1][1]);  // t = p, own = q
+  const line = (pts, color, w) => `<polyline points="${pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const all = (color) => `<rect x="${X(0)}" y="${Y(1)}" width="300" height="300" fill="${color}" opacity=".13"/>`;
+  const eqs = GT.equilibriaSync(g).list;
+  host.innerHTML = `<p class="small">p = probability P1 plays ${n1(g, 0)} (horizontal); q = probability P2 plays ${n2(g, 0)} (vertical). Where the <span class="p1">blue</span> and <span class="p2">orange</span> curves meet, both are best-responding: those are the <span class="ne-t">equilibria</span>.</p>
+  <svg viewBox="0 0 380 365" style="max-width:420px" role="img" aria-label="Best response curves">
+    <rect x="${X(0)}" y="${Y(1)}" width="300" height="300" fill="#f8fafc" stroke="#cbd5e1"/>
+    ${p1 ? line(p1.map(([t, o]) => [o, t]), 'var(--p1)', 6) : all('#2563eb')}
+    ${p2 ? line(p2, 'var(--p2)', 3.5) : all('#ea580c')}
+    ${eqs.map(e => `<circle cx="${X(e.x[0])}" cy="${Y(e.y[0])}" r="8" fill="var(--ne)" stroke="#fff" stroke-width="2.5"><title>p=${fmt(e.x[0])}, q=${fmt(e.y[0])}</title></circle>`).join('')}
+    ${[0, .5, 1].map(v => `<text x="${X(v)}" y="338" font-size="11" text-anchor="middle" fill="#64748b">${v}</text><text x="45" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="#64748b">${v}</text>`).join('')}
+    <text x="205" y="358" text-anchor="middle" font-size="12" fill="#2563eb">p: P1 plays ${esc(g.rows[0])}</text>
+    <text transform="translate(16,170) rotate(-90)" text-anchor="middle" font-size="12" fill="#ea580c">q: P2 plays ${esc(g.cols[0])}</text>
+  </svg>
+  <p class="small">${!p1 || !p2 ? 'A shaded square means that player is indifferent everywhere.' : 'Equilibrium points: ' + eqs.map(e => `(p=${fmt(e.x[0])}, q=${fmt(e.y[0])})`).join(', ')}</p>`;
+}
+
+
+
+/* =====================================================================
+   SECTION C2 — ACTIVE GAME STATE (single source of truth)
+   state.games[id] = {game, sel}; every concept reads G() / cur().
+   ===================================================================== */
+const freshGame = id => { const c = GAME[id]; return makeGame(c.strategies[0], c.strategies[1], c.payoffs); };
+const defaultSel = g => GT.analyze(g).pure[0] || [0, 0];
+const state = {id:'pd', concept:'matrix', games:{}, opened:false, evoMode:'game'};
+GAMES.forEach(c => { const g = freshGame(c.id); state.games[c.id] = {game:g, sel:defaultSel(g)}; });
+const cur = () => state.games[state.id];
+const G = () => cur().game;
+const isEdited = id => JSON.stringify(state.games[id].game) !== JSON.stringify(freshGame(id));
+const rangeOf = M => Math.max(...M.flat()) - Math.min(...M.flat());
+const joinNames = (names, cls) => names.map(n => `<span class="${cls}">${esc(n)}</span>`).join(', ');
+const cellName = (g, i, j) => `(${n1(g, i)}, ${n2(g, j)})`;
+const cellText = (g, i, j) => `(${esc(g.rows[i])}, ${esc(g.cols[j])})`;
+
+/* Short story per game and concept. Shown only while the payoffs are the defaults. */
+const LESSONS = {
+  pd:{matrix:'Mutual silence gives (−1, −1), but each prisoner is tempted by 0 for betraying a silent partner.',
+    br:'Whatever the partner does, betraying pays more: 0 beats −1 if they stay silent, and −2 beats −3 if they betray. Defect is the best response to both.',
+    nash:'At (Defect, Defect) = (−2, −2) a lone switch to Cooperate drops you to −3, so it is stable. At (Cooperate, Cooperate) a lone switch to Defect lifts you from −1 to 0, so that profile is not an equilibrium.',
+    social:'Mutual cooperation totals −2 against −4 for mutual defection, yet only the worse outcome is an equilibrium. Individual incentives and the collective outcome pull apart.',
+    multi:'There is a single pure equilibrium because Defect is dominant for both players.',
+    dom:'Defect strictly dominates Cooperate for both players, which is exactly what makes this a dilemma.',
+    mixed:'No mixed equilibrium: since Defect dominates, no opponent probability can make a prisoner indifferent.',
+    evo:'In a one-shot population, defectors always out-earn cooperators and take over. Switch to the repeated-game model to see Tit for Tat and Pavlov change this.',
+    ess:'Defect is a strict equilibrium, so it is an ESS: a few cooperators earn less and die out.'},
+  coord:{matrix:'Matching pays; mismatching pays nothing. Meeting at A gives (2, 2), meeting at B gives (1, 1).',
+    br:'Your best response is to copy your partner: A if they go to A, B if they go to B.',
+    nash:'Both (A, A) and (B, B) are stable: once you are together, leaving means missing the other.',
+    social:'The best total is (A, A), and it is also an equilibrium, so incentives and collective welfare agree here.',
+    multi:'Two pure equilibria: (A, A) gives (2, 2) and (B, B) gives (1, 1). A is better for both, yet B is just as self-enforcing. The equilibrium concept cannot say which one players will choose.',
+    dom:'Neither strategy is dominant: the best place depends on where the partner goes.',
+    mixed:'A third, mixed equilibrium has each friend choosing A with probability 1/3, earning only 2/3. It is fragile and worse than either pure equilibrium.',
+    evo:'A population that starts mostly on A drifts to all-A; one that starts mostly on B drifts to all-B. History decides.',
+    ess:'Both pure equilibria are strict, so both are ESS. The mixed equilibrium is not.'},
+  bos:{matrix:'Together beats apart for both, but the favourite event differs: (Concert, Concert) = (3, 2), (Football, Football) = (2, 3).',
+    br:'Each player\'s best response is to match the other, yet they disagree about which match is best: Player 1 prefers the concert (3 vs 2), Player 2 prefers football (3 vs 2).',
+    nash:'(Concert, Concert) and (Football, Football) are both stable: if you are together, leaving gives 0.',
+    social:'Both coordinated outcomes total 5, and both are equilibria. Apart totals 0.',
+    multi:'There are two pure equilibria because each player\'s best response is to match. They differ in who benefits: one favours Player 1, the other Player 2.',
+    dom:'No dominant strategy: matching is what matters, not the event itself.',
+    mixed:'If coordination is uncertain, Player 1 can choose Concert with probability 3/5 and Player 2 with probability 2/5, earning 6/5 each: worse than either pure equilibrium.',
+    evo:'The two roles have different payoffs, so the model uses two populations. Starting mixes tend to be pulled to one of the two coordinated outcomes.',
+    ess:'The two coordinated outcomes are strict equilibria, hence ESS. The mixed equilibrium is not.'},
+  mp:{matrix:'The payoffs always sum to zero: one player\'s win is the other\'s loss.',
+    br:'Your best response keeps flipping: the matcher wants to copy, the mismatcher wants to differ, so no choice is stable.',
+    nash:'No cell is an equilibrium: at every outcome the losing player wants to switch.',
+    social:'Every outcome totals 0, so there is no gain from cooperation, only a split.',
+    multi:'There are no pure equilibria at all, so a mixed analysis is necessary.',
+    dom:'Neither player has a dominated strategy: each choice wins in one case and loses in the other.',
+    mixed:'Each player chooses Heads with probability 1/2, earning 0 expected payoff. Any bias would be exploited.',
+    evo:'The two populations chase each other: shares cycle around one half rather than settling.',
+    ess:'There is no ESS: the only equilibrium is mixed, and populations orbit it instead of returning to it.'},
+  stag:{matrix:'Stag together pays (4, 4); a hare pays 3 whatever the partner does; a lone stag hunter gets 0.',
+    br:'Stag is best if the partner hunts stag; Hare is best if the partner takes a hare.',
+    nash:'(Stag, Stag) = (4, 4) and (Hare, Hare) = (3, 3) are both stable.',
+    social:'The best total is hunting together, and it is also an equilibrium, but trusting a partner is risky.',
+    multi:'Two equilibria with a trade-off: (Stag, Stag) pays most, (Hare, Hare) is safest.',
+    dom:'No dominant strategy: Stag is best only if the partner also hunts stag.',
+    mixed:'In the mixed equilibrium each hunter chooses Stag with probability 3/4.',
+    evo:'If more than 3/4 of the population hunts stag, stag spreads; below that, hare takes over.',
+    ess:'Both pure strategies are ESS. The 3/4 mixture is a Nash equilibrium but not an ESS.'},
+  chicken:{matrix:'Backing down costs 1, winning pays 2, and a crash costs 10.',
+    br:'Do the opposite of the other driver: swerve if they go straight, go straight if they swerve.',
+    nash:'(Swerve, Straight) and (Straight, Swerve) are stable. (Straight, Straight) is a disaster that both want to leave.',
+    social:'Both equilibria total 1; mutual swerving totals 0 and is not stable.',
+    multi:'Two pure equilibria, each favouring one driver, so the drivers fight over which to play.',
+    dom:'No dominant strategy: Straight is great against a swerver and terrible against another Straight.',
+    mixed:'In the mixed equilibrium each driver swerves with probability 9/11, and the chance of a crash is (2/11)².',
+    evo:'The game is symmetric, so one population plays it. Swervers and straight-drivers coexist.',
+    ess:'The symmetric mixed equilibrium is an ESS. The two pure equilibria are asymmetric, so a single population cannot play them.'},
+  rps:{matrix:'Each throw beats one and loses to another. Every outcome sums to zero.',
+    br:'Every throw has exactly one throw that beats it, so each opponent choice has a unique best response.',
+    nash:'There is no pure equilibrium: at every outcome the loser wants to switch.',
+    social:'All outcomes total 0.',
+    multi:'No pure equilibria, so mixing is required.',
+    dom:'No throw is dominated: each wins against one opponent throw.',
+    mixed:'The unique equilibrium plays each throw with probability 1/3 and earns 0.',
+    evo:'Shares orbit around (1/3, 1/3, 1/3) instead of converging, because the game is zero-sum.',
+    ess:'The uniform mix is a Nash equilibrium but not an ESS: the neutral cycling means mutants are never pushed out.'},
+  invest:{matrix:'Investing pays more than holding or exiting against every rival choice.',
+    br:'Invest is the best response to each of the rival\'s three choices.',
+    nash:'(Invest, Invest) = (6, 6) is the only equilibrium, and it is also the collectively best outcome, unlike the Prisoner\'s Dilemma.',
+    social:'The equilibrium and the social optimum coincide at (Invest, Invest).',
+    multi:'One pure equilibrium: Invest is dominant for both firms.',
+    dom:'Invest strictly dominates Hold and Exit for both firms; Hold dominates Exit.',
+    mixed:'No mixed equilibrium: strict dominance leaves no probability that makes a firm indifferent.',
+    evo:'Invest takes over the population.',
+    ess:'Invest is a strict equilibrium, hence an ESS.'}
+};
+function lessonHTML(key) {
+  const L = LESSONS[state.id] && LESSONS[state.id][key];
+  if (!L) return '';
+  return isEdited(state.id)
+    ? `<div class="lesson"><b>Default-payoff story.</b> You have edited this game, so this may no longer describe it; the live analysis below uses your numbers.<br><span class="muted">${L}</span></div>`
+    : `<div class="lesson"><b>In this game.</b> ${L}</div>`;
+}
+
+/* Concise definitions (replaces the old Learn page). */
+const INTRO = {
+  matrix:'A <b>strategic game</b> has players, strategies, and a payoff for every combination of choices. A <b>payoff matrix</b> lists them: rows are Player 1\'s strategies, columns are Player 2\'s, and each cell holds (<span class="p1">u₁</span>, <span class="p2">u₂</span>). Edit any number, rename strategies, or resize the game; every concept reads this same matrix.',
+  br:'A <b>best response</b> is a strategy that maximizes your payoff <i>given</i> what the opponent does: BR₁(t) = argmaxₛ u₁(s, t). Ties give several best responses.',
+  nash:'A <b>Nash equilibrium</b> is a profile in which nobody can gain by changing strategy <i>alone</i>: u₁(s₁, s₂) ≥ u₁(s, s₂) for every s, and u₂(s₁, s₂) ≥ u₂(s₁, t) for every t. It means stable, not necessarily good.',
+  multi:'Many games have <b>several equilibria</b>. Each is self-enforcing once reached, but theory alone does not say which one will occur; convention, communication or history decide.',
+  dom:'Strategy r <b>strictly dominates</b> s if r pays more than s against <i>every</i> opponent strategy; <b>weakly</b> if never less and sometimes more. A <b>dominant</b> strategy dominates all of your others. A rational player never plays a strictly dominated strategy, so it can be deleted and the game re-examined.',
+  mixed:'A <b>mixed strategy</b> is a probability distribution over pure strategies. In a mixed equilibrium each strategy a player actually uses earns the same expected payoff against the opponent\'s mix, so the opponent\'s probabilities create indifference.',
+  evo:'<b>Evolutionary game theory</b> studies populations in which strategies are inherited or imitated and payoffs mean reproductive success. <b>Replicator dynamics</b> says a strategy grows exactly when it earns more than the population average: dxᵢ/dt = xᵢ (fᵢ − f̄).',
+  ess:'An <b>evolutionarily stable strategy</b> (ESS) is a strategy that, once common, resists invasion by rare mutants: either u(p,p) &gt; u(q,p), or u(p,p) = u(q,p) and u(p,q) &gt; u(q,q). Every ESS is a Nash equilibrium; not every Nash equilibrium is an ESS.'
+};
+
+/* =====================================================================
+   SECTION C3 — LIBRARY, OVERVIEW AND CONCEPT NAVIGATION
+   ===================================================================== */
+function buildLibrary() {
+  const card = c => `<article class="gcard" data-id="${c.id}" tabindex="0" aria-label="${esc(c.name)}">
+    <div class="gart" data-art="${c.id}"></div>
+    <div class="gbody"><div class="small muted">${esc(c.tag)} · 2 players</div><h3>${esc(c.name)}</h3><p>${esc(c.blurb)}</p>
+    <p class="small"><b>Strategies:</b> ${c.id === 'lab' ? 'you choose: 2 to 10 for each player' : c.strategies[0].join(' / ')}</p>
+    <button class="btn primary" data-open="${c.id}">Explore this game</button></div></article>`;
+  $('lib-core').innerHTML = GAMES.filter(c => c.tag.startsWith('Game')).map(card).join('');
+  $('lib-more').innerHTML = GAMES.filter(c => !c.tag.startsWith('Game')).map(card).join('');
+  GAMES.forEach(c => { const g = freshGame(c.id); drawArt(document.querySelector(`[data-art="${c.id}"]`), c.id, g, defaultSel(g)); });
+  $('lib-resume').hidden = !state.opened;
+  $('lib-resume').textContent = state.opened ? `Resume: ${GAME[state.id].name}` : '';
+}
+
+function miniMatrix(g, a, sel) {
+  let h = `<table class="mini"><tr><th></th>${g.cols.map(c => `<th class="p2">${esc(clip(c, 12))}</th>`).join('')}</tr>`;
+  for (let i = 0; i < g.m; i++) {
+    h += `<tr><th class="p1">${esc(clip(g.rows[i], 12))}</th>`;
+    for (let j = 0; j < g.n; j++) {
+      const ne = a.br1[i][j] && a.br2[i][j];
+      h += `<td data-i="${i}" data-j="${j}" tabindex="0" class="${ne ? 'ne' : ''}${sel[0] === i && sel[1] === j ? ' sel' : ''}"><span class="a${a.br1[i][j] ? ' bold' : ''}">${fmt(g.A[i][j])}</span>, <span class="b${a.br2[i][j] ? ' bold' : ''}">${fmt(g.B[i][j])}</span></td>`;
+    }
+    h += '</tr>';
+  }
+  return h + '</table>';
+}
+
+function renderOverview() {
+  const c = GAME[state.id], s = cur(), g = s.game, a = GT.analyze(g);
+  drawArt($('ov-art'), state.id, g, s.sel);
+  $('ov-text').innerHTML = `<div class="small muted">${esc(c.tag)} · 2 players${isEdited(state.id) ? ' · <span class="badge warn">edited</span>' : ''}</div>
+    <h2>${esc(c.name)}</h2><p>${esc(c.scenario)}</p>
+    <div class="ov-more"><h4>Rules</h4><ul>${c.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p><span class="p1">${esc(c.players[0].name)}</span> (${esc(c.players[0].role)}): ${joinNames(g.rows, 'p1')}<br>
+    <span class="p2">${esc(c.players[1].name)}</span> (${esc(c.players[1].role)}): ${joinNames(g.cols, 'p2')}</p>
+    <p><b>Objective.</b> ${esc(c.objective)}</p></div>`;
+  $('ov-matrix').innerHTML = `<h4>Current payoff matrix <span class="small muted">(click a cell to select a profile)</span></h4><div class="mini-wrap">${miniMatrix(g, a, s.sel)}</div>
+    <p class="small muted">Blue = Player 1 payoff, orange = Player 2 payoff, bold = best response, green cell = Nash equilibrium.</p>`;
+}
+
+const CONCEPTS = [
+  {id:'matrix', label:'Payoff Matrix', render:renderMatrixConcept},
+  {id:'br',     label:'Best Response', render:renderBR, enter:enterBR},
+  {id:'nash',   label:'Nash Equilibrium', render:renderNash},
+  {id:'multi',  label:'Multiple Nash Equilibria', render:renderMulti},
+  {id:'dom',    label:'Dominant & Dominated Strategies', render:renderDom},
+  {id:'mixed',  label:'Mixed Strategy Equilibrium', render:renderMixed},
+  {id:'evo',    label:'Evolutionary Game Theory', render:renderEvoConcept, leave:() => pauseEvo()},
+  {id:'ess',    label:'Evolutionarily Stable Strategy', render:renderESS}
+];
+
+function showView(name) {
+  $('view-lib').classList.toggle('active', name === 'lib');
+  $('view-game').classList.toggle('active', name === 'game');
+  $('nav-lib').setAttribute('aria-selected', name === 'lib');
+  $('nav-game').hidden = !state.opened;
+  if (name === 'lib') { pauseEvo(); stopDynamics(); clearInterval(ess.timer); buildLibrary(); }
+  CONCEPTS.forEach(c => $('nav-c-' + c.id).setAttribute('aria-selected', name === 'game' && c.id === state.concept));
+  window.scrollTo(0, 0);
+}
+
+function openGame(id, concept) {
+  pauseEvo(); stopDynamics(); clearInterval(ess.timer);
+  state.id = id; state.opened = true; evo.sig = null;
+  $('nav-who').innerHTML = `<span>Active game</span><b>${esc(GAME[id].name)}</b>`;
+  showView('game');
+  setConcept(concept || 'matrix', true);
+}
+
+function setConcept(id, quiet) {
+  const prev = CONCEPTS.find(x => x.id === state.concept);
+  if (prev && prev.leave) prev.leave();
+  stopDynamics(); clearInterval(ess.timer);
+  state.concept = id;
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + id));
+  CONCEPTS.forEach(c => $('nav-c-' + c.id).setAttribute('aria-selected', c.id === id));
+  const c = CONCEPTS.find(x => x.id === id);
+  $('concept-title').innerHTML = `${esc(c.label)} <span class="muted">· ${esc(GAME[state.id].name)}</span>`;
+  if (c.enter) c.enter();
+  refresh();
+  if (!quiet) $('concept-title').scrollIntoView({block:'start', behavior:'smooth'});
+}
+
+function refresh(editing, selectionOnly) {
+  renderOverview();
+  CONCEPTS.find(x => x.id === state.concept).render(!!editing, !!selectionOnly);
+}
+
+function resetGame() {
+  stopDynamics(); clearInterval(ess.timer);
+  const g = freshGame(state.id);
+  state.games[state.id] = {game:g, sel:defaultSel(g)};
+  ['mx-msg', 'br-msg', 'nash-msg', 'multi-msg'].forEach(id => $(id).textContent = '');
+  evo.sig = null;
+  refresh();
+}
+
+function resizeGame(m, n) {
+  const c = cur(), old = c.game, g = labDefault(m, n);
+  g.rows = GT.range(m).map(i => i < old.m ? old.rows[i] : `S${i + 1}`);
+  g.cols = GT.range(n).map(j => j < old.n ? old.cols[j] : `T${j + 1}`);
+  for (let i = 0; i < Math.min(m, old.m); i++) for (let j = 0; j < Math.min(n, old.n); j++) { g.A[i][j] = old.A[i][j]; g.B[i][j] = old.B[i][j]; }
+  c.game = g;
+  c.sel = [Math.min(c.sel[0], m - 1), Math.min(c.sel[1], n - 1)];
+  refresh();
+}
+
+/* =====================================================================
+   SECTION C4 — SHARED ANALYSIS HELPERS
+   ===================================================================== */
+function pureCard(g, [i, j], k) {
+  const strict = GT.rowBest(g.A, j).set.length === 1 && GT.colBest(g.B, i).set.length === 1;
+  return `<div class="eq"><h4>Pure equilibrium ${k}: (${n1(g, i)}, ${n2(g, j)}) <span class="badge ${strict ? 'ne' : 'warn'}">${strict ? 'strict' : 'weak (tie)'}</span></h4>
+    <p>Payoffs: <span class="p1">P1 = ${fmt(g.A[i][j])}</span>, <span class="p2">P2 = ${fmt(g.B[i][j])}</span></p>
+    <ul><li>${deviation(g, i, j, 1).text}</li><li>${deviation(g, i, j, 2).text}</li></ul></div>`;
+}
+
+/* Every unilateral deviation from profile (i, j). */
+function deviationTable(g, [i, j]) {
+  const rows = [];
+  for (let r = 0; r < g.m; r++) if (r !== i) rows.push([1, g.rows[r], g.A[r][j], g.A[i][j]]);
+  for (let c = 0; c < g.n; c++) if (c !== j) rows.push([2, g.cols[c], g.B[i][c], g.B[i][j]]);
+  return `<div class="scroll"><table class="data"><tr><th>Who deviates</th><th>Switches to</th><th>Payoff after</th><th>Payoff now</th><th>Change</th></tr>${rows.map(([p, nm, after, now]) => {
+    const d = after - now;
+    return `<tr><td><span class="p${p}">Player ${p}</span></td><td>${esc(nm)}</td><td>${fmt(after)}</td><td>${fmt(now)}</td><td><span class="badge ${d > 1e-9 ? 'bad' : d < -1e-9 ? 'ne' : 'warn'}">${d > 1e-9 ? '+' + fmt(d) + ' profitable' : d < -1e-9 ? fmt(d) + ' loses' : '0 tie'}</span></td></tr>`;
+  }).join('')}</table></div>`;
+}
+
+function socialHTML(g, a) {
+  const cells = [];
+  for (let i = 0; i < g.m; i++) for (let j = 0; j < g.n; j++) cells.push({i, j, t:g.A[i][j] + g.B[i][j], ne:a.br1[i][j] && a.br2[i][j]});
+  const best = cells.filter(c => c.t >= a.maxTotal - 1e-9), eqs = cells.filter(c => c.ne);
+  const pick = new Map();
+  [...best, ...eqs].forEach(c => pick.set(c.i + ',' + c.j, c));
+  [...cells].sort((x, y) => y.t - x.t).forEach(c => { if (pick.size < 8) pick.set(c.i + ',' + c.j, c); });
+  const rows = [...pick.values()].sort((x, y) => y.t - x.t);
+  let h = barsHTML(rows.map(c => ({label:`${g.rows[c.i]} / ${g.cols[c.j]}`, value:c.t, color:c.ne ? 'var(--ne)' : '#94a3b8', best:best.includes(c)})));
+  h += '<p class="small muted">Total = P1 + P2 payoff. Green = Nash equilibrium, ★ = highest total.</p>';
+  if (!eqs.length) h += '<p>There is no pure equilibrium to compare with the best total.</p>';
+  else if (best.some(c => c.ne)) h += `<p><span class="badge ne">Aligned</span> A highest-total outcome, ${cellName(g, best.find(c => c.ne).i, best.find(c => c.ne).j)}, is also an equilibrium, so individual incentives and the collective outcome agree.</p>`;
+  else {
+    const b = best[0], d1 = deviation(g, b.i, b.j, 1), d2 = deviation(g, b.i, b.j, 2);
+    const who = d1.gain > 1e-9 ? d1 : d2;
+    h += `<p><span class="badge bad">Conflict</span> The highest total (${fmt(a.maxTotal)}) is at ${cellName(g, b.i, b.j)}, but it is <b>not</b> an equilibrium. ${who.text}</p>
+      <p>The equilibrium outcome${eqs.length > 1 ? 's total' : ' totals'} ${eqs.map(c => fmt(c.t)).join(', ')}, which is ${fmt(a.maxTotal - Math.max(...eqs.map(c => c.t)))} below the best. Each player does the individually rational thing, and together they do worse.</p>`;
+  }
+  const d = (dom, p) => dom.dominant ? `<span class="p${p}">Player ${p}</span> has a ${dom.dominant.strict ? 'strictly' : 'weakly'} dominant strategy, <b>${esc((p === 1 ? g.rows : g.cols)[dom.dominant.s])}</b>.` : '';
+  const inc = [d(a.dom1, 1), d(a.dom2, 2)].filter(Boolean).join(' ');
+  return h + (inc ? `<p class="small">${inc}</p>` : '');
+}
+
+/* Async mixed-equilibrium search with a cache and cancellation. */
+const jobs = {}; let mixedCache = {sig:null, res:null};
+function getMixed(key, g, done) {
+  const sig = JSON.stringify([g.A, g.B]), job = jobs[key] = (jobs[key] || 0) + 1;
+  if (mixedCache.sig === sig) { done(mixedCache.res, g); return; }
+  const copy = JSON.parse(JSON.stringify(g)), it = GT.equilibria(copy);
+  (function pump() {
+    if (jobs[key] !== job) return;
+    const t0 = performance.now();
+    let r = it.next();
+    while (!r.done && performance.now() - t0 < 25) r = it.next();
+    if (r.done) { mixedCache = {sig, res:r.value}; done(r.value, copy); } else setTimeout(pump, 0);
+  })();
+}
+
+/* =====================================================================
+   SECTION M — CONCEPT 1: PAYOFF MATRIX
+   ===================================================================== */
+const mxMatrix = createMatrix('mx-matrix', 'mx-msg', {
+  onEdit: () => refresh(true),
+  onSelect: (i, j) => { cur().sel = [i, j]; refresh(false, true); }
+});
+
+function renderMatrixConcept(editing, selectionOnly) {
+  const g = G(), a = GT.analyze(g), sel = cur().sel;
+  $('mx-intro').innerHTML = `<div class="intro">${INTRO.matrix}</div>${lessonHTML('matrix')}`;
+  mxMatrix.render(g, {a, sel, showBR:$('mx-showbr').checked, showNE:$('mx-showne').checked});
+  $('mx-m').value = g.m; $('mx-n').value = g.n;
+  fillSelect($('mx-s1'), g.rows, sel[0]); fillSelect($('mx-s2'), g.cols, sel[1]);
+  const run = () => {
+    $('mx-inspect').innerHTML = profileHTML(g, a, cur().sel);
+    $('mx-social').innerHTML = lessonHTML('social') + socialHTML(g, a);
+  };
+  if (editing) later('mx', run); else { clearTimeout(timers.mx); run(); }
+}
+
+/* =====================================================================
+   SECTION I — CONCEPT 2: BEST RESPONSE
+   ===================================================================== */
+let brTimer = null;
+const br = {who:2, fixed:0, path:false};
+const brMatrix = createMatrix('br-matrix', 'br-msg', {
+  onEdit: () => { stopDynamics(); refresh(true); },
+  onSelect: (i, j) => { stopDynamics(); cur().sel = [i, j]; br.fixed = br.who === 2 ? j : i; refresh(); }
+});
+
+function stopDynamics() {
+  clearInterval(brTimer); brTimer = null; br.path = false;
+  const l = $('br-log'); if (l) l.innerHTML = '';
+}
+function enterBR() { const s = cur().sel; br.fixed = br.who === 2 ? s[1] : s[0]; br.path = false; }
+
+function renderBR() {
+  const g = G(), a = GT.analyze(g), c = cur();
+  const count = br.who === 2 ? g.n : g.m;
+  br.fixed = Math.min(br.fixed, count - 1);
+  if (!br.path) c.sel = br.who === 2 ? [Math.min(c.sel[0], g.m - 1), br.fixed] : [br.fixed, Math.min(c.sel[1], g.n - 1)];
+  const sel = c.sel;
+  const fixedNames = br.who === 2 ? g.cols : g.rows;
+  fillSelect($('br-fixed'), fixedNames, br.fixed);
+  setSeg($('br-who'), br.who);
+  $('br-intro').innerHTML = `<div class="intro">${INTRO.br}</div>${lessonHTML('br')}`;
+
+  const responder = br.who === 2 ? 1 : 2;
+  const best = br.who === 2 ? GT.rowBest(g.A, br.fixed) : GT.colBest(g.B, br.fixed);
+  const targets = new Set(best.set.map(k => br.who === 2 ? `${k},${br.fixed}` : `${br.fixed},${k}`));
+  brMatrix.render(g, {a, sel, line:br.path ? null : {who:br.who, idx:br.fixed}, targets:br.path ? null : targets});
+
+  const names = responder === 1 ? g.rows : g.cols;
+  const values = responder === 1 ? g.A.map(r => r[br.fixed]) : g.B[br.fixed];
+  const color = responder === 1 ? 'var(--p1)' : 'var(--p2)';
+  const others = values.filter((_, k) => !best.set.includes(k));
+  const runnerUp = others.length ? Math.max(...others) : null;
+  $('br-bars').innerHTML = `<p><span class="p${br.who}">Player ${br.who}</span> plays <b>${esc(fixedNames[br.fixed])}</b>. What should <span class="p${responder}">Player ${responder}</span> do?</p>` +
+    barsHTML(values.map((v, k) => ({label:names[k], value:v, color:best.set.includes(k) ? color : '#cbd5e1', best:best.set.includes(k)}))) +
+    `<p style="margin-top:10px"><span class="badge br">Maximum payoff: ${fmt(best.max)}</span>${best.set.length > 1 ? '<span class="badge warn">Tie</span>' : ''}</p>
+     <p>${best.set.length > 1
+       ? `<b>${best.set.map(k => esc(names[k])).join(', ')}</b> are all best responses at ${fmt(best.max)}. Player ${responder} is indifferent among them and may mix them in any proportion.`
+       : `The unique best response is <b>${esc(names[best.set[0]])}</b>: it pays ${fmt(best.max)}${runnerUp !== null ? `, which beats the next best option (${fmt(runnerUp)}) by ${fmt(best.max - runnerUp)}` : ''} when ${esc(fixedNames[br.fixed])} is played.`}</p>`;
+
+  const table = p => {
+    const opp = p === 1 ? g.cols : g.rows, own = p === 1 ? g.rows : g.cols;
+    return `<table class="data"><tr><th>If ${p === 1 ? 'P2' : 'P1'} plays</th><th class="p${p}">P${p} best response</th><th>Payoff</th></tr>` +
+      opp.map((o, t) => {
+        const b = p === 1 ? GT.rowBest(g.A, t) : GT.colBest(g.B, t);
+        return `<tr><td>${esc(o)}</td><td>${b.set.map(k => esc(own[k])).join(', ')}${b.set.length > 1 ? ' <span class="badge warn">tie</span>' : ''}</td><td>${fmt(b.max)}</td></tr>`;
+      }).join('') + '</table>';
+  };
+  $('br-table').innerHTML = table(1) + '<br>' + table(2);
+  renderMutual(g, a, sel);
+  const corr = $('br-corr');
+  if (g.m === 2 && g.n === 2) { $('br-corr-card').hidden = false; renderCorrespondence(g, corr); }
+  else $('br-corr-card').hidden = true;
+}
+
+
+/* =====================================================================
+   SECTION N — CONCEPT 3: NASH EQUILIBRIUM
+   ===================================================================== */
+const nashMatrix = createMatrix('nash-matrix', 'nash-msg', {
+  onEdit: () => refresh(true),
+  onSelect: (i, j) => { cur().sel = [i, j]; refresh(false, true); }
+});
+
+/* How each equilibrium payoff compares with every alternative outcome. */
+function compareEquilibria(g, a) {
+  const all = M => M.flat(), max1 = Math.max(...all(g.A)), max2 = Math.max(...all(g.B));
+  const rank = (M, v) => all(M).filter(x => x > v + 1e-9).length + 1;
+  let h = `<div class="scroll"><table class="data"><tr><th>Equilibrium</th><th class="p1">P1 payoff</th><th class="p2">P2 payoff</th><th>Total</th><th>Compared with the alternatives</th></tr>`;
+  a.pure.forEach(([i, j]) => {
+    const better = a.dominator([i, j]);
+    const cells = g.m * g.n;
+    h += `<tr><td>${cellName(g, i, j)}</td><td>${fmt(g.A[i][j])} <span class="muted small">(best anywhere: ${fmt(max1)})</span></td><td>${fmt(g.B[i][j])} <span class="muted small">(best: ${fmt(max2)})</span></td><td>${fmt(g.A[i][j] + g.B[i][j])}</td>
+      <td class="small">P1 ranks ${rank(g.A, g.A[i][j])} of ${cells}, P2 ranks ${rank(g.B, g.B[i][j])} of ${cells}. ${better
+        ? `<b>Inefficient:</b> ${cellName(g, better[0], better[1])} gives (${fmt(g.A[better[0]][better[1]])}, ${fmt(g.B[better[0]][better[1]])}), at least as good for both and better for one.`
+        : '<b>Efficient:</b> no outcome helps one player without hurting the other.'}</td></tr>`;
+  });
+  return h + '</table></div>';
+}
+
+function renderNash(editing, selectionOnly) {
+  const g = G(), a = GT.analyze(g), sel = cur().sel, [i, j] = sel;
+  nashMatrix.render(g, {a, sel, showBR:true, showNE:true});
+  const ne = a.br1[i][j] && a.br2[i][j];
+  $('nash-intro').innerHTML = `<div class="intro">${INTRO.nash}</div>${lessonHTML('nash')}
+    <p><b>Check the selected profile</b> ${cellName(g, i, j)}:</p>
+    <div class="math">u₁ = ${fmt(g.A[i][j])} ${ne || a.br1[i][j] ? '≥' : '<'} the most P1 can get against ${esc(g.cols[j])} (${fmt(GT.rowBest(g.A, j).max)})<br>u₂ = ${fmt(g.B[i][j])} ${ne || a.br2[i][j] ? '≥' : '<'} the most P2 can get against ${esc(g.rows[i])} (${fmt(GT.colBest(g.B, i).max)})</div>
+    <p><span class="badge ${ne ? 'ne' : ''}">${ne ? 'Both conditions hold: Nash equilibrium' : 'At least one condition fails: not an equilibrium'}</span></p>`;
+  const run = () => {
+    $('nash-dev').innerHTML = deviationTable(g, cur().sel);
+    if (!a.pure.length) {
+      $('nash-list').innerHTML = `<p><span class="badge warn">No pure-strategy equilibrium</span></p><p>In every cell at least one player gains by switching (the deviation table shows this for the selected cell; the Multiple Equilibria tab lists them all). Equilibrium requires randomizing: see Mixed Strategy.</p><button class="btn" data-concept="mixed">Open Mixed Strategy</button>`;
+      $('nash-compare').innerHTML = '<p class="muted">Nothing to compare: there is no pure equilibrium.</p>';
+      return;
+    }
+    $('nash-list').innerHTML = `<span class="badge ne">${a.pure.length} pure equilibri${a.pure.length > 1 ? 'a' : 'um'}</span>` + a.pure.slice(0, 6).map((c, k) => pureCard(g, c, k + 1)).join('') +
+      (a.pure.length > 6 ? `<details><summary>Show ${a.pure.length - 6} more</summary>${a.pure.slice(6).map((c, k) => pureCard(g, c, k + 7)).join('')}</details>` : '') +
+      '<p class="small muted">Strict means every deviation strictly loses. Weak means some deviation ties, so the equilibrium is not strictly stable.</p>';
+    $('nash-compare').innerHTML = compareEquilibria(g, a);
+  };
+  if (editing) later('nash', run); else { clearTimeout(timers.nash); run(); }
+}
+
+/* =====================================================================
+   SECTION O — CONCEPT 4: MULTIPLE NASH EQUILIBRIA
+   ===================================================================== */
+const multiMatrix = createMatrix('multi-matrix', 'multi-msg', {
+  onEdit: () => refresh(true),
+  onSelect: (i, j) => { cur().sel = [i, j]; refresh(false, true); }
+});
+
+/* Table of why each non-equilibrium cell is unstable (small games only). */
+function instabilityTable(g, a) {
+  if (g.m * g.n > 36) return `<p class="small muted">The ${g.m * g.n - a.pure.length} non-equilibrium cells each let at least one player deviate profitably (table hidden above 36 cells).</p>`;
+  let h = '<div class="scroll"><table class="data"><tr><th>Outcome</th><th>Who gains by deviating</th></tr>';
+  for (let i = 0; i < g.m; i++) for (let j = 0; j < g.n; j++) {
+    if (a.br1[i][j] && a.br2[i][j]) continue;
+    const parts = [];
+    if (!a.br1[i][j]) { const b = GT.rowBest(g.A, j); parts.push(`<span class="p1">P1</span> → ${b.set.map(k => esc(g.rows[k])).join('/')} (+${fmt(b.max - g.A[i][j])})`); }
+    if (!a.br2[i][j]) { const b = GT.colBest(g.B, i); parts.push(`<span class="p2">P2</span> → ${b.set.map(k => esc(g.cols[k])).join('/')} (+${fmt(b.max - g.B[i][j])})`); }
+    h += `<tr><td>${cellName(g, i, j)}</td><td>${parts.join('; ')}</td></tr>`;
+  }
+  return h + '</table></div>';
+}
+
+function renderMulti(editing, selectionOnly) {
+  const g = G(), a = GT.analyze(g), sel = cur().sel, P = a.pure;
+  multiMatrix.render(g, {a, sel, showBR:true, showNE:true});
+  $('multi-intro').innerHTML = `<div class="intro">${INTRO.multi}</div>${lessonHTML('multi')}`;
+  const run = () => {
+    let h;
+    if (P.length > 1) {
+      const fav = M => P.reduce((b, c) => M[c[0]][c[1]] > M[b[0]][b[1]] + 1e-9 ? c : b, P[0]);
+      const f1 = fav(g.A), f2 = fav(g.B);
+      const together = f1[0] === f2[0] && f1[1] === f2[1];
+      h = `<p><span class="badge ne">${P.length} pure equilibria, all highlighted</span></p>` + P.slice(0, 6).map((c, k) => pureCard(g, c, k + 1)).join('') +
+        (P.length > 6 ? `<details><summary>Show ${P.length - 6} more</summary>${P.slice(6).map((c, k) => pureCard(g, c, k + 7)).join('')}</details>` : '') + compareHTML(g, a) +
+        `<h4>Strategic differences</h4><p>${together
+          ? `${cellName(g, f1[0], f1[1])} is the best equilibrium for <b>both</b> players, so there is no conflict about the ranking. The difficulty is coordination: players must expect each other to choose it, and a worse equilibrium can persist if they do not.`
+          : `<span class="p1">Player 1</span> prefers ${cellName(g, f1[0], f1[1])} while <span class="p2">Player 2</span> prefers ${cellName(g, f2[0], f2[1])}. The players agree that coordinating beats not coordinating, but disagree about <i>which</i> equilibrium, so there is a conflict of interest on top of the coordination problem.`}</p>
+        <p class="small muted">${P.length} equilibria exist because the best-response sets overlap in ${P.length} cells: in each, both players are simultaneously best-responding (blue and orange payoffs both highlighted).</p>`;
+    } else if (P.length === 1) {
+      const [i, j] = P[0], d1 = a.dom1.dominant, d2 = a.dom2.dominant, left = a.iesds;
+      let why;
+      if (d1 && d2) why = `Both players have a ${d1.strict && d2.strict ? 'strictly ' : ''}dominant strategy (<span class="p1">${esc(g.rows[d1.s])}</span> and <span class="p2">${esc(g.cols[d2.s])}</span>). Each plays it whatever the other does, so there is exactly one equilibrium.`;
+      else if (d1 || d2) { const p = d1 ? 1 : 2; why = `<span class="p${p}">Player ${p}</span> has a dominant strategy (${esc(d1 ? g.rows[d1.s] : g.cols[d2.s])}) and always plays it; the other player then has a single best reply to it, which pins down the unique equilibrium.`; }
+      else if (left.rows.length === 1 && left.cols.length === 1) why = `Iterated elimination of strictly dominated strategies removes ${left.steps.length} strateg${left.steps.length > 1 ? 'ies' : 'y'} and leaves only this cell: the game is dominance-solvable.`;
+      else why = 'Neither player has a dominant strategy, but in every other cell at least one player can gain by deviating, as the table shows.';
+      h = `<p><span class="badge ne">Exactly one pure equilibrium</span></p>${pureCard(g, P[0], 1)}<h4>Why only one?</h4><p>${why}</p>${instabilityTable(g, a)}
+        <p class="small muted">No multiple-equilibria structure is claimed for this game.</p>`;
+    } else {
+      h = `<p><span class="badge warn">No pure-strategy equilibrium</span></p><p>Every cell lets at least one player gain by switching, so pure strategies cannot be stable. A mixed-strategy analysis is necessary.</p>${instabilityTable(g, a)}<button class="btn primary" data-concept="mixed">Open Mixed Strategy analysis</button>`;
+    }
+    $('multi-out').innerHTML = h;
+  };
+  if (editing) later('multi', run); else { clearTimeout(timers.multi); run(); }
+}
+
+/* =====================================================================
+   SECTION P — CONCEPT 5: DOMINANT AND DOMINATED STRATEGIES
+   ===================================================================== */
+function domPlayer(g, p, dom) {
+  const names = p === 1 ? g.rows : g.cols, opp = p === 1 ? g.cols : g.rows;
+  const U = (s, t) => p === 1 ? g.A[s][t] : g.B[t][s];
+  const sym = (x, y) => Math.abs(x - y) < 1e-9 ? '=' : x > y ? '&gt;' : '&lt;';
+  const colMax = opp.map((_, t) => Math.max(...names.map((__, s) => U(s, t))));
+  let h = `<h3 class="p${p}">Player ${p}</h3><div class="scroll"><table class="data"><tr><th>P${p} payoff</th>${opp.map(o => `<th>if P${3 - p} plays ${esc(clip(o, 12))}</th>`).join('')}</tr>` +
+    names.map((nm, s) => `<tr><th>${esc(nm)}</th>${opp.map((_, t) => `<td style="${U(s, t) >= colMax[t] - 1e-9 ? 'background:var(--br-soft);font-weight:700' : ''}">${fmt(U(s, t))}</td>`).join('')}</tr>`).join('') +
+    '</table></div><p class="small muted">Shaded = best payoff against that opponent strategy (best response).</p>';
+  const cmp = (r, s) => `<div class="scroll"><table class="data"><tr><th>${esc(names[r])} vs ${esc(names[s])}</th>${opp.map(o => `<th>${esc(clip(o, 12))}</th>`).join('')}</tr><tr><td>payoffs</td>${opp.map((_, t) => `<td>${fmt(U(r, t))} ${sym(U(r, t), U(s, t))} ${fmt(U(s, t))}</td>`).join('')}</tr></table></div>`;
+  if (dom.dominant) {
+    const d = dom.dominant, others = names.map((_, s) => s).filter(s => s !== d.s);
+    h += `<p><span class="badge ne">${d.strict ? 'Strictly' : 'Weakly'} dominant: ${esc(names[d.s])}</span></p><p>${esc(names[d.s])} ${d.strict ? 'pays strictly more than' : 'never pays less than, and sometimes pays more than,'} every other strategy against each opponent strategy:</p>` +
+      others.slice(0, 4).map(s => cmp(d.s, s)).join('') + (others.length > 4 ? `<p class="small muted">…and the same against ${others.length - 4} further strategies.</p>` : '') +
+      (d.strict ? '' : '<p class="small">Weak dominance is less decisive than strict dominance: ties mean other strategies can still appear in equilibria.</p>');
+  } else {
+    const where = names.map((nm, s) => ({nm, at:opp.filter((_, t) => U(s, t) >= colMax[t] - 1e-9)}));
+    h += `<p><span class="badge warn">No dominant strategy</span></p><p>No strategy is best against every opponent strategy. Where each is best:</p><ul>${where.map(w => `<li><b>${esc(w.nm)}</b>: ${w.at.length ? 'best against ' + w.at.map(esc).join(', ') : 'never best'}</li>`).join('')}</ul>`;
+  }
+  if (dom.dominated.length) {
+    h += '<h4>Dominated strategies</h4>' + dom.dominated.slice(0, 6).map(x => `<p><span class="badge ${x.strict ? 'bad' : 'warn'}">${esc(names[x.s])} is ${x.strict ? 'strictly' : 'weakly'} dominated by ${esc(names[x.by])}</span></p>${cmp(x.by, x.s)}`).join('') +
+      (dom.dominated.length > 6 ? `<p class="small muted">${dom.dominated.length - 6} more dominated strategies not shown.</p>` : '');
+  } else h += '<p><span class="badge">No dominated strategy</span> Every strategy is a best response to something.</p>';
+  return h;
+}
+
+function renderDom() {
+  const g = G(), a = GT.analyze(g);
+  $('dom-intro').innerHTML = `<div class="intro">${INTRO.dom}</div>${lessonHTML('dom')}`;
+  $('dom-p1').innerHTML = domPlayer(g, 1, a.dom1);
+  $('dom-p2').innerHTML = domPlayer(g, 2, a.dom2);
+  const d1 = a.dom1.dominant, d2 = a.dom2.dominant, it = a.iesds;
+  let h = '';
+  if (d1 && d2) h += `<p><span class="badge ne">Dominant strategy equilibrium: (${esc(g.rows[d1.s])}, ${esc(g.cols[d2.s])})</span> payoffs (${fmt(g.A[d1.s][d2.s])}, ${fmt(g.B[d1.s][d2.s])}). Neither player needs to guess the other.</p>`;
+  else h += '<p>There is no dominant strategy equilibrium: at least one player must reason about what the other will do.</p>';
+  if (it.steps.length) {
+    h += `<h4>Iterated elimination of strictly dominated strategies</h4><ol>${it.steps.map(s => { const nm = s.player === 1 ? g.rows : g.cols; return `<li>Remove <span class="p${s.player}">P${s.player}</span>'s ${esc(nm[s.s])} (strictly dominated by ${esc(nm[s.by])} among the remaining strategies)</li>`; }).join('')}</ol>
+      <p>Survivors: <span class="p1">P1</span> {${it.rows.map(i => esc(g.rows[i])).join(', ')}}, <span class="p2">P2</span> {${it.cols.map(j => esc(g.cols[j])).join(', ')}}.${it.rows.length === 1 && it.cols.length === 1 ? ' A single outcome survives, so the game is <b>dominance-solvable</b>.' : ''}</p>`;
+  } else h += '<p class="small">No strictly dominated strategy exists, so iterated elimination removes nothing.</p>';
+  h += '<p class="small muted">Limitation: dominance is tested against pure strategies only. A strategy can be dominated by a <i>mixture</i> without being dominated by any single pure strategy; that case is not detected here.</p>';
+  $('dom-more').innerHTML = h;
+}
+
+
+/* =====================================================================
+   SECTION Q — CONCEPT 6: MIXED STRATEGY NASH EQUILIBRIUM
+   ===================================================================== */
+/* Closed-form indifference probabilities for a 2x2 game. */
+function analytic2x2(g) {
+  const A = g.A, B = g.B, r = g.rows, c = g.cols;
+  const dq = A[0][0] - A[0][1] - A[1][0] + A[1][1], dp = B[0][0] - B[1][0] - B[0][1] + B[1][1];
+  const q = Math.abs(dq) < 1e-9 ? null : (A[1][1] - A[0][1]) / dq;
+  const p = Math.abs(dp) < 1e-9 ? null : (B[1][1] - B[1][0]) / dp;
+  const ok = v => v !== null && v > 1e-9 && v < 1 - 1e-9;
+  const line = (who, v, other, num, den) => v === null
+    ? `<span class="p${who}">Player ${who}</span> is ${num === 0 ? 'indifferent at every probability' : 'never indifferent'}: the denominator is 0, so there is no interior solution.`
+    : `${num}/${den} = <b>${fmt(v)}</b>${ok(v) ? '' : ' <span class="badge warn">outside (0, 1): not a valid probability</span>'}`;
+  return {q, p, valid:ok(q) && ok(p), html:`<div class="math">Player 2 mixes so that Player 1 is indifferent. With q = P(${esc(c[0])}):<br>
+    ${fmt(A[0][0])}·q + ${fmt(A[0][1])}·(1−q) = ${fmt(A[1][0])}·q + ${fmt(A[1][1])}·(1−q) ⇒ q = (${fmt(A[1][1])} − ${fmt(A[0][1])}) / ${fmt(dq)} ${q === null ? '' : '= ' + fmt(q)}${q !== null && !ok(q) ? ' (not in (0,1))' : ''}<br><br>
+    Player 1 mixes so that Player 2 is indifferent. With p = P(${esc(r[0])}):<br>
+    ${fmt(B[0][0])}·p + ${fmt(B[1][0])}·(1−p) = ${fmt(B[0][1])}·p + ${fmt(B[1][1])}·(1−p) ⇒ p = (${fmt(B[1][1])} − ${fmt(B[1][0])}) / ${fmt(dp)} ${p === null ? '' : '= ' + fmt(p)}${p !== null && !ok(p) ? ' (not in (0,1))' : ''}</div>
+    <p class="small">${ok(q) && ok(p) ? 'Both probabilities lie strictly between 0 and 1, so a mixed equilibrium exists.' : 'At least one required probability is not strictly between 0 and 1, so no interior mixed equilibrium exists. This is what happens when a player has a dominant strategy or when a best response never changes.'}</p>`};
+}
+
+function buildIndiff() {
+  const g = G();
+  if (g.m !== 2 || g.n !== 2) { $('mix-explore').innerHTML = '<p class="muted">The interactive indifference demo needs a 2×2 game. Resize the game on the Payoff Matrix tab to use it. The calculation above uses a general method for any size.</p>'; return; }
+  const an = analytic2x2(g), q0 = an.q !== null && an.q > 0 && an.q < 1 ? an.q : 0.5, p0 = an.p !== null && an.p > 0 && an.p < 1 ? an.p : 0.5;
+  $('mix-explore').innerHTML = `<p class="small muted">Drag a slider and watch which pure strategy becomes best. The equilibrium sits where the two bars are equal.</p>
+    <label class="field"><span><span class="p2">Player 2</span> plays ${esc(g.cols[0])} with probability q = <b id="ix-qv"></b></span><input type="range" id="ix-q" min="0" max="1" step="0.01" value="${q0.toFixed(2)}"></label><div id="ix-b1"></div>
+    <label class="field" style="margin-top:12px"><span><span class="p1">Player 1</span> plays ${esc(g.rows[0])} with probability p = <b id="ix-pv"></b></span><input type="range" id="ix-p" min="0" max="1" step="0.01" value="${p0.toFixed(2)}"></label><div id="ix-b2"></div>`;
+  updateIndiff();
+}
+function updateIndiff() {
+  const g = G(); if (g.m !== 2 || g.n !== 2 || !$('ix-q')) return;
+  const q = +$('ix-q').value, p = +$('ix-p').value;
+  $('ix-qv').textContent = q.toFixed(2); $('ix-pv').textContent = p.toFixed(2);
+  const bars = (names, vals, color, who) => {
+    const mx = Math.max(...vals), tie = Math.abs(vals[0] - vals[1]) < 0.005;
+    return barsHTML(names.map((nm, k) => ({label:nm, value:vals[k], color:tie || vals[k] >= mx - 1e-9 ? color : '#cbd5e1', best:!tie && vals[k] >= mx - 1e-9})))
+      + `<p class="small">${tie ? `<span class="badge ne">Indifferent</span> Player ${who} earns the same from both strategies.` : `Player ${who}'s best response is <b>${esc(names[vals[0] > vals[1] ? 0 : 1])}</b>.`}</p>`;
+  };
+  $('ix-b1').innerHTML = bars(g.rows, [0, 1].map(i => g.A[i][0] * q + g.A[i][1] * (1 - q)), 'var(--p1)', 1);
+  $('ix-b2').innerHTML = bars(g.cols, [0, 1].map(j => g.B[0][j] * p + g.B[1][j] * (1 - p)), 'var(--p2)', 2);
+}
+
+function renderMixed(editing) {
+  const g = G(), a = GT.analyze(g);
+  $('mix-intro').innerHTML = `<div class="intro">${INTRO.mixed}</div>${lessonHTML('mixed')}`;
+  $('mix-status').innerHTML = '<span class="badge">Searching for mixed equilibria…</span>';
+  $('mix-list').innerHTML = '';
+  const draw = () => {
+    if (g.m === 2 && g.n === 2) { $('mix-analytic').innerHTML = analytic2x2(g).html; renderCorrespondence(g, $('mix-curves')); $('mix-curves-card').hidden = false; }
+    else {
+      $('mix-analytic').innerHTML = `<p><b>Method for ${g.m}×${g.n} games:</b> support enumeration. For every pair of equal-sized strategy sets, solve the linear indifference equations, then keep the solution if all probabilities are non-negative and no unused strategy pays more. In games without payoff ties every equilibrium has equal-sized supports, so this finds all of them.</p>`;
+      $('mix-curves-card').hidden = true;
+    }
+    buildIndiff();
+    getMixed('mixed', g, res => {
+      const mixed = res.list.filter(e => !e.pure), tied = g.cols.some((_, j) => GT.rowBest(g.A, j).set.length > 1) || g.rows.some((_, i) => GT.colBest(g.B, i).set.length > 1);
+      $('mix-status').innerHTML = `<span class="badge ${mixed.length ? 'ne' : 'warn'}">${mixed.length ? mixed.length + (res.truncated ? '+' : '') + ' mixed equilibri' + (mixed.length > 1 ? 'a' : 'um') : 'No mixed equilibrium'}</span><span class="badge">${a.pure.length} pure</span>`;
+      let h = mixed.slice(0, 4).map((e, k) => mixedHTML(g, e, k + 1)).join('');
+      if (mixed.length > 4) h += `<details><summary>Show ${Math.min(mixed.length, 40) - 4} more mixed equilibria</summary>${mixed.slice(4, 40).map((e, k) => mixedHTML(g, e, k + 5)).join('')}</details>`;
+      if (!mixed.length) h = `<p>${a.pure.length ? 'Only pure equilibria exist.' : 'No equilibrium was found.'} No randomization makes both players simultaneously indifferent${g.m === 2 && g.n === 2 ? ' (see the probabilities above)' : ''}. Nash's theorem guarantees an equilibrium in every finite game; when it is not mixed, it is pure.</p>`;
+      if (a.pure.length) h += `<h4>Pure equilibria for contrast</h4><p>${a.pure.map(([i, j]) => `${cellName(g, i, j)} → (${fmt(g.A[i][j])}, ${fmt(g.B[i][j])}) with probability 1 on each strategy`).join('<br>')}</p>` + (mixed.length ? '<p class="small muted">A mixed equilibrium is a different kind of solution: players randomize, outcomes vary from play to play, and only expected payoffs are fixed.</p>' : '');
+      if (tied) h += '<p class="small"><span class="badge warn">Ties present</span> A strategy has more than one best response here. Such games can have continua of mixed equilibria; only isolated ones are listed.</p>';
+      $('mix-list').innerHTML = h;
+    });
+  };
+  if (editing) later('mixed', draw); else { clearTimeout(timers.mixed); draw(); }
+}
+
+/* =====================================================================
+   SECTION J — CONCEPT 7: EVOLUTIONARY GAME THEORY
+   Model chosen from the selected game:
+     symmetric game        -> one population, payoff matrix = A
+     asymmetric / non-square -> two populations (one per role)
+     Prisoner's Dilemma    -> optional repeated-game tournament
+   ===================================================================== */
+const PAL = ['#2563eb','#dc2626','#16a34a','#d97706','#7c3aed','#0891b2','#db2777','#65a30d','#475569','#ea580c'];
+const SCENARIOS = {
+  all:    {init:[20,20,20,20,20], rounds:10, noise:0, gens:200},
+  invade: {init:[95,5,0,0,0],     rounds:10, noise:0, gens:100},
+  tft:    {init:[0,70,30,0,0],    rounds:10, noise:0, gens:200},
+  noise:  {init:[20,20,20,20,20], rounds:50, noise:5, gens:300},
+  oneshot:{init:[20,20,20,20,20], rounds:1,  noise:0, gens:200}
+};
+const evo = {spec:null, cfg:null, M:null, A:null, B:null, x:[], counts:[], hist:[], gen:0, running:false, timer:null, valid:false, sig:null, init:{}};
+
+function evoSpec() {
+  const g = G(), cols = names => names.map((_, i) => PAL[i % PAL.length]), shorts = names => names.map(s => clip(s, 10));
+  if (state.evoMode === 'repeated' && GT.isPrisonersDilemma(g)) {
+    const S = GT.STRATS;
+    return {kind:'repeated', pops:[{title:'', names:S.map(s => s.name), short:S.map(s => s.short), colors:S.map(s => s.color)}]};
+  }
+  if (GT.isSymmetric(g)) return {kind:'single', pops:[{title:'', names:g.rows.slice(), short:shorts(g.rows), colors:cols(g.rows)}]};
+  return {kind:'double', pops:[{title:'Player 1 population', cls:'p1', names:g.rows.slice(), short:shorts(g.rows), colors:cols(g.rows)},
+    {title:'Player 2 population', cls:'p2', names:g.cols.slice(), short:shorts(g.cols), colors:cols(g.cols)}]};
+}
+const evoSigNow = () => { const g = G(); return JSON.stringify([state.id, g.rows, g.cols, g.A, g.B, evoSpec().kind]); };
+const evoKey = spec => `${state.id}|${spec.kind}|${spec.pops.map(p => p.names.join(',')).join('/')}`;
+
+function defaultInit(spec) {
+  const c = GAME[state.id];
+  if (spec.kind === 'repeated') return [SCENARIOS[$('evo-scn').value || 'all'].init.slice()];
+  return spec.pops.map((p, k) => c.init && c.init[k] && c.init[k].length === p.names.length ? c.init[k].slice() : p.names.map(() => Math.max(1, Math.round(100 / p.names.length))));
+}
+
+function assumptionHTML(spec) {
+  if (spec.kind === 'single') return `<b>Model: one population.</b> This game is symmetric (both players have the same strategies and mirrored payoffs), so a single population plays it. Each agent meets a random other agent and earns the game payoff. Fitness of strategy i is fᵢ = Σⱼ A[i][j]·xⱼ.`;
+  if (spec.kind === 'repeated') return `<b>Model: repeated-game tournament.</b> Agents play the repeated Prisoner's Dilemma built from this game's payoffs (T = ${fmt(G().A[1][0])}, R = ${fmt(G().A[0][0])}, P = ${fmt(G().A[1][1])}, S = ${fmt(G().A[0][1])}). Fitness is the exact average payoff per round against the current population.`;
+  return `<b>Model: two populations.</b> This game is not symmetric (the players have different roles, strategies or payoffs), so one population cannot play it. One population fills Player 1's role and one fills Player 2's. Members of each meet random members of the other: f¹ᵢ = Σⱼ A[i][j]·yⱼ and f²ⱼ = Σᵢ B[i][j]·xᵢ, and replicator dynamics apply to each population.`;
+}
+
+function buildEvoControls(spec) {
+  const g = G(), key = evoKey(spec);
+  if (!evo.init[key]) evo.init[key] = defaultInit(spec);
+  $('evo-init').innerHTML = spec.pops.map((p, k) => (p.title ? `<h4 class="${p.cls}">${p.title}</h4>` : '') + p.names.map((nm, i) =>
+    `<label class="field"><span style="color:${p.colors[i]}">${esc(nm)}: <b id="evo-iv${k}-${i}"></b></span><input type="range" min="0" max="100" step="1" id="evo-i${k}-${i}" data-k="${k}" data-i="${i}" value="${evo.init[key][k][i]}" style="accent-color:${p.colors[i]}"></label>`).join('')).join('');
+  $('evo-stacks').innerHTML = spec.pops.map(p => (p.title ? `<div class="small ${p.cls}">${p.title}</div>` : '') + `<div class="stack" style="margin-bottom:6px">${p.names.map((_, i) => `<div style="background:${p.colors[i]}"></div>`).join('')}</div>`).join('');
+  $('evo-mode-f').hidden = !GT.isPrisonersDilemma(g);
+  $('evo-mode').value = spec.kind === 'repeated' ? 'repeated' : 'game';
+  $('evo-rep-f').hidden = $('evo-scn-f').hidden = spec.kind !== 'repeated';
+  $('evo-assume').innerHTML = assumptionHTML(spec);
+}
+
+function syncEvo(force) {
+  const sig = evoSigNow();
+  if (!force && sig === evo.sig) return;
+  pauseEvo();
+  evo.sig = sig;
+  buildEvoControls(evoSpec());
+  resetEvo();
+}
+
+function evoLabels() {
+  const sp = evo.spec || evoSpec();
+  sp.pops.forEach((p, k) => {
+    const vals = p.names.map((_, i) => $(`evo-i${k}-${i}`) ? +$(`evo-i${k}-${i}`).value : 0), tot = vals.reduce((a, v) => a + v, 0);
+    p.names.forEach((_, i) => { const el = $(`evo-iv${k}-${i}`); if (el) el.textContent = tot ? pct(vals[i] / tot) : '0%'; });
+  });
+  $('evo-dt-v').textContent = $('evo-dt').value;
+  $('evo-mut-v').textContent = (+$('evo-mut').value * 100).toFixed(1) + '%';
+  $('evo-speed-v').textContent = $('evo-speed').value + ' generations / second';
+  const m = $('evo-model').value;
+  $('evo-dt-f').hidden = m !== 'rk4'; $('evo-mut-f').hidden = m !== 'imit';
+  $('evo-model-note').textContent = {
+    rk4:'Infinite population. Integrates dx/dt = x(f − f̄) with 4th-order Runge-Kutta; one generation advances time by Δt. Population size only affects the dot picture.',
+    disc:'Infinite population. x′ = x·W/W̄ with W = f − (smallest payoff) + 1, which keeps fitness positive. Population size only affects the dot picture.',
+    imit:'Finite population, random. Each agent compares with a random other agent of its population and copies it with probability proportional to the payoff advantage; mutation picks a random strategy.'
+  }[m];
+}
+
+/* Read and validate every setting; returns null and explains why if invalid. */
+function readEvo(spec) {
+  const errors = [];
+  const num = (id, label, lo, hi, integer) => {
+    const el = $(id), p = parseNum(el.value, lo, hi), ok = p.ok && (!integer || Number.isInteger(p.v));
+    el.classList.toggle('invalid', !ok);
+    if (!ok) errors.push(`${label}: enter ${integer ? 'a whole number' : 'a number'} from ${lo} to ${hi}.`);
+    return ok ? p.v : null;
+  };
+  const cfg = {gens:num('evo-gens', 'Generations', 1, 5000, true), pop:num('evo-pop', 'Population size', 10, 5000, true),
+    model:$('evo-model').value, dt:+$('evo-dt').value, mut:+$('evo-mut').value};
+  if (spec.kind === 'repeated') { cfg.rounds = num('evo-rounds', 'Rounds per match', 1, 200, true); cfg.noise = num('evo-noise', 'Mistake rate', 0, 50); }
+  else ['evo-rounds', 'evo-noise'].forEach(id => $(id).classList.remove('invalid'));
+  cfg.init = spec.pops.map((p, k) => p.names.map((_, i) => +$(`evo-i${k}-${i}`).value));
+  cfg.init.forEach((arr, k) => { if (arr.reduce((a, v) => a + v, 0) <= 0) errors.push(`${spec.pops[k].title || 'Population'}: at least one strategy needs a share above 0.`); });
+  const msg = $('evo-msg');
+  msg.style.color = '';
+  msg.innerHTML = errors.join('<br>');
+  if (errors.length) return null;
+  if (spec.kind === 'repeated') { const g = G(); if (!(2 * g.A[0][0] > g.A[1][0] + g.A[0][1])) { msg.style.color = 'var(--warn)'; msg.textContent = 'Note: 2R ≤ T + S, so alternating exploitation is at least as good as steady cooperation.'; } }
+  return cfg;
+}
+
+function setEvoButtons() {
+  const done = evo.cfg && evo.gen >= evo.cfg.gens;
+  $('evo-run').textContent = evo.running ? 'Pause' : done ? 'Finished' : evo.gen > 0 ? 'Resume' : 'Start';
+  $('evo-run').disabled = !evo.valid || done;
+  $('evo-step').disabled = !evo.valid || evo.running || done;
+}
+function pauseEvo() { evo.running = false; clearInterval(evo.timer); setEvoButtons(); }
+
+function resetEvo() {
+  pauseEvo();
+  const spec = evo.spec = evoSpec(), g = G();
+  evoLabels();
+  const cfg = readEvo(spec);
+  evo.valid = !!cfg;
+  if (!cfg) { setEvoButtons(); return; }
+  evo.cfg = cfg;
+  evo.A = g.A.map(r => r.slice()); evo.B = g.B.map(r => r.slice());
+  if (spec.kind === 'repeated') evo.M = GT.payoffTable({T:g.A[1][0], R:g.A[0][0], P:g.A[1][1], S:g.A[0][1]}, cfg.rounds, cfg.noise / 100);
+  else if (spec.kind === 'single') evo.M = evo.A;
+  evo.x = cfg.init.map(arr => { const t = arr.reduce((a, v) => a + v, 0); return arr.map(v => v / t); });
+  if (cfg.model === 'imit') {
+    evo.counts = evo.x.map(x => GT.apportion(x, cfg.pop));
+    evo.x = evo.counts.map(c => c.map(v => v / cfg.pop));
+  }
+  evo.gen = 0;
+  evo.hist = [{g:0, s:evo.x.map(v => v.slice())}];
+  renderEvoStatic();
+  renderEvo();
+}
+
+/* Fitness of every strategy of every population, from the current shares. */
+function evoFit(finite) {
+  if (evo.spec.kind === 'double') return [GT.fitness(evo.A, evo.x[1]), GT.fitness(GT.transpose(evo.B), evo.x[0])];
+  return [finite ? GT.finiteFitness(evo.M, evo.counts[0]) : GT.fitness(evo.M, evo.x[0])];
+}
+
+function stepEvo() {
+  const c = evo.cfg, dbl = evo.spec.kind === 'double';
+  if (evo.gen >= c.gens) return;
+  if (c.model === 'rk4') evo.x = dbl ? GT.replicator2(evo.A, evo.B, evo.x[0], evo.x[1], c.dt) : [GT.replicator(evo.M, evo.x[0], c.dt)];
+  else if (c.model === 'disc') {
+    if (dbl) { const f = evoFit(false); evo.x = [GT.discreteStep(evo.x[0], f[0], Math.min(...evo.A.flat())), GT.discreteStep(evo.x[1], f[1], Math.min(...evo.B.flat()))]; }
+    else evo.x = [GT.discreteReplicator(evo.M, evo.x[0])];
+  } else {
+    const f = evoFit(true), spreads = dbl ? [rangeOf(evo.A), rangeOf(evo.B)] : [rangeOf(evo.M)];
+    evo.counts = evo.counts.map((n, k) => GT.imitateStep(n, f[k], spreads[k], c.mut));
+    evo.x = evo.counts.map(n => n.map(v => v / c.pop));
+  }
+  evo.gen++;
+  evo.hist.push({g:evo.gen, s:evo.x.map(v => v.slice())});
+  if (evo.gen >= c.gens) pauseEvo();
+}
+
+function runEvo() {
+  if (evo.running) { pauseEvo(); return; }
+  if (!evo.valid) return;
+  evo.running = true;
+  setEvoButtons();
+  const speed = +$('evo-speed').value, fps = Math.min(speed, 30), per = speed / fps;
+  let acc = 0;
+  evo.timer = setInterval(() => {
+    acc += per;
+    while (acc >= 1 && evo.running) { stepEvo(); acc--; }
+    renderEvo();
+  }, 1000 / fps);
+}
+
+function lineChart(k) {
+  const p = evo.spec.pops[k], W = 640, H = 250, L = 42, R = 12, T = 10, B = 34, gmax = evo.cfg.gens;
+  const X = g => L + g / gmax * (W - L - R), Y = v => T + (1 - v) * (H - T - B);
+  const stride = Math.max(1, Math.ceil(evo.hist.length / 600));
+  const pts = evo.hist.filter((_, i) => i % stride === 0 || i === evo.hist.length - 1);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strategy shares over generations">`;
+  [0, .25, .5, .75, 1].forEach(v => s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="#64748b">${v * 100}%</text>`);
+  [0, .25, .5, .75, 1].forEach(f => s += `<text x="${X(f * gmax)}" y="${H - 17}" font-size="11" text-anchor="middle" fill="#64748b">${Math.round(f * gmax)}</text>`);
+  s += `<text x="${(L + W) / 2}" y="${H - 3}" font-size="11" text-anchor="middle" fill="#64748b">generation</text>`;
+  p.names.forEach((_, i) => {
+    s += `<polyline fill="none" stroke="${p.colors[i]}" stroke-width="2.6" stroke-linejoin="round" points="${pts.map(h => `${X(h.g).toFixed(1)},${Y(h.s[k][i]).toFixed(1)}`).join(' ')}"/>`;
+    s += `<circle cx="${X(evo.gen)}" cy="${Y(evo.x[k][i])}" r="3.5" fill="${p.colors[i]}"/>`;
+  });
+  return s + '</svg>';
+}
+
+function dotChart(k) {
+  const p = evo.spec.pops[k], N = evo.cfg.pop, shown = Math.min(N, 300), counts = GT.apportion(evo.x[k], shown), per = 30;
+  let i0 = 0, s = `<svg viewBox="0 0 ${per * 14} ${Math.ceil(shown / per) * 14}" style="width:100%;max-width:520px" aria-label="Population sample">`;
+  counts.forEach((c, i) => { for (let a = 0; a < c; a++, i0++) s += `<circle cx="${(i0 % per) * 14 + 7}" cy="${Math.floor(i0 / per) * 14 + 7}" r="5" fill="${p.colors[i]}"/>`; });
+  return s + `</svg><p class="small muted">${shown < N ? `${shown} dots represent ${N} agents.` : `One dot per agent (${N}).`}</p>`;
+}
+
+function evoSummary(k, f, bar) {
+  const p = evo.spec.pops[k], x = evo.x[k], H = evo.hist, first = H[0].s[k], past = H[Math.max(0, H.length - 21)].s[k];
+  const finite = evo.cfg.model === 'imit', win = H.slice(-61).map(h => h.s[k]);
+  const cycles = i => {
+    const s = win.map(w => w[i]), swing = Math.max(...s) - Math.min(...s);
+    let turns = 0, last = 0;
+    for (let t = 1; t < s.length; t++) { const d = s[t] - s[t - 1]; if (Math.abs(d) > 1e-5) { const sg = Math.sign(d); if (last && sg !== last) turns++; last = sg; } }
+    return !finite && swing > 0.02 && turns >= 2;
+  };
+  const tol = finite ? 0.01 : 0.002;
+  const status = i => {
+    const v = x[i];
+    if (first[i] === 0 && v < 0.001) return ['not present', ''];
+    if (v < 0.001) return ['extinct', 'bad'];
+    if (v >= 0.9) return ['dominates', 'ne'];
+    if (evo.gen === 0) return ['starting', ''];
+    if (cycles(i)) return ['cycling', 'warn'];
+    if (v < past[i] - tol) return ['declining', 'warn'];
+    if (v > past[i] + tol) return ['growing', 'ne'];
+    return [finite ? 'fluctuating' : 'coexisting', 'br'];
+  };
+  const dom = x.findIndex(v => v >= 0.9), present = GT.range(x.length).filter(i => x[i] >= 0.01);
+  const moving = Math.max(...x.map((v, i) => Math.abs(v - past[i])));
+  const cyc = x.some((_, i) => evo.gen >= 20 && cycles(i));
+  let head;
+  if (evo.gen === 0) head = 'Press Start to begin.';
+  else if (dom >= 0) head = `<b>${esc(p.names[dom])}</b> dominates this population.`;
+  else if (cyc) head = '<b>Cycling:</b> shares keep rotating and no strategy takes over. This is neutral oscillation around an equilibrium, not convergence to one.';
+  else if (evo.gen >= 20 && moving < tol) head = `<b>${present.length > 1 ? 'Coexistence' : 'Settled'}:</b> ${present.map(i => esc(p.names[i])).join(', ')} ${present.length > 1 ? 'hold nearly steady shares' : 'remains'}.`;
+  else head = 'The population is still changing.';
+  let why = '';
+  if (evo.gen > 0) {
+    const lead = x.indexOf(Math.max(...x));
+    why = `<p class="small">The largest group, ${esc(p.names[lead])}, earns ${fmt(f[lead])} against the current mix (average ${fmt(bar)}). ${present.length > 1 && present.every(i => Math.abs(f[i] - bar) < 0.02) ? 'All surviving strategies earn about the same, so selection has no reason to move them.' : 'Strategies earning less than average lose share to those earning more.'} Being most common in a finite run does not by itself make a strategy an ESS.</p>`;
+  }
+  return `<p>${head}</p><table class="data"><tr><th>Strategy</th><th>Start</th><th>Now</th><th>Status</th></tr>${p.names.map((nm, i) => {
+    const [t, c] = status(i);
+    return `<tr><td style="color:${p.colors[i]};font-weight:650">${esc(nm)}</td><td>${pct(first[i])}</td><td>${pct(x[i])}</td><td><span class="badge ${c}">${t}</span></td></tr>`;
+  }).join('')}</table>${why}`;
+}
+
+function renderEvo() {
+  if (!evo.valid || !evo.cfg) return;
+  const sp = evo.spec, c = evo.cfg, fit = evoFit(c.model === 'imit');
+  $('evo-gen').textContent = `${evo.gen} / ${c.gens}`;
+  setEvoButtons();
+  let charts = '', fitH = '', sumH = '', workH = '', dots = '';
+  sp.pops.forEach((p, k) => {
+    const x = evo.x[k], f = fit[k], bar = GT.dot(x, f), alive = GT.range(x.length).filter(i => x[i] > 0.001), top = Math.max(...alive.map(i => f[i]));
+    const title = p.title ? `<h4 class="${p.cls}" style="margin-top:8px">${p.title}</h4>` : '';
+    charts += title + `<div class="keys">${p.names.map((nm, i) => `<span><i class="dot" style="background:${p.colors[i]}"></i>${esc(nm)}</span>`).join('')}</div>` + lineChart(k);
+    const st = $('evo-stacks').querySelectorAll('.stack')[k];
+    p.names.forEach((nm, i) => { st.children[i].style.width = pct(x[i]); st.children[i].title = `${nm}: ${pct(x[i])}`; });
+    dots += title + dotChart(k);
+    fitH += title + barsHTML(p.names.map((nm, i) => ({label:p.short[i] + (x[i] > 0.001 ? '' : ' (absent)'), value:f[i], color:x[i] > 0.001 ? p.colors[i] : '#cbd5e1', best:x[i] > 0.001 && f[i] >= top - 1e-9}))) +
+      `<p class="small">Average fitness f̄ = <b>${fmt(bar)}</b>${p.title ? ' in this population' : ''}. Above average grows, below average shrinks. ★ = fittest strategy present.</p>`;
+    sumH += title + evoSummary(k, f, bar);
+    workH += `${title}<div class="scroll"><table class="data"><tr><th></th><th>xᵢ</th><th>fᵢ</th><th>xᵢ(fᵢ − f̄)</th></tr>${p.names.map((nm, i) => `<tr><td>${esc(p.short[i])}</td><td>${fmt(x[i])}</td><td>${fmt(f[i])}</td><td>${fmt(x[i] * (f[i] - bar))}</td></tr>`).join('')}</table></div>`;
+  });
+  $('evo-charts').innerHTML = charts;
+  $('evo-dots').innerHTML = dots;
+  $('evo-fit').innerHTML = fitH;
+  $('evo-summary').innerHTML = sumH;
+  $('evo-worked').innerHTML = `<h4>With the current numbers (generation ${evo.gen})</h4>${workH}`;
+}
+
+function matTable(M, rn, cn, rc, cc, by, title) {
+  const colMax = cn.map((_, j) => Math.max(...M.map(r => r[j]))), rowMax = M.map(r => Math.max(...r));
+  return `<table class="data"><tr><th>${title}</th>${cn.map((c, j) => `<th style="color:${cc[j]}">${esc(clip(c, 10))}</th>`).join('')}</tr>` +
+    M.map((r, i) => `<tr><th style="color:${rc[i]}">${esc(clip(rn[i], 10))}</th>${r.map((v, j) => `<td style="${(by === 'col' ? v >= colMax[j] - 1e-9 : v >= rowMax[i] - 1e-9) ? 'background:var(--br-soft);font-weight:700' : ''}">${fmt(v)}</td>`).join('')}</tr>`).join('') + '</table>';
+}
+
+/* Panels that depend only on payoffs and structure, not on the run. */
+function renderEvoStatic() {
+  const sp = evo.spec, g = G();
+  if (sp.kind === 'double') {
+    const [p1, p2] = sp.pops;
+    $('evo-table-title').textContent = 'Payoff matrices used by the two populations';
+    $('evo-table').innerHTML = matTable(evo.A, g.rows, g.cols, p1.colors, p2.colors, 'col', 'P1 payoff') + '<br>' + matTable(evo.B, g.rows, g.cols, p1.colors, p2.colors, 'row', 'P2 payoff') +
+      '<p class="small muted">Shaded = best reply to that opponent strategy.</p>';
+    const strict = a => a.pure.filter(([i, j]) => GT.rowBest(g.A, j).set.length === 1 && GT.colBest(g.B, i).set.length === 1);
+    const a = GT.analyze(g), st = strict(a);
+    $('evo-ess').innerHTML = `<p>With distinct roles, the stable end states of the dynamics are the <b>strict pure Nash equilibria</b>. Here: ${st.length ? st.map(([i, j]) => cellText(g, i, j)).join(', ') : 'none'}. Pure equilibria: ${a.pure.length ? a.pure.map(([i, j]) => cellText(g, i, j)).join(', ') : 'none'}. A mixed equilibrium can exist, but the populations orbit it or leave it rather than return to it.</p>
+      <p class="small muted">See the Evolutionarily Stable Strategy concept for the full analysis.</p>`;
+    return;
+  }
+  const p = sp.pops[0], M = evo.M;
+  $('evo-table-title').textContent = sp.kind === 'repeated' ? 'Head-to-head payoffs (average per round)' : 'Payoff matrix used (row player\'s payoff)';
+  $('evo-table').innerHTML = matTable(M, p.names, p.names, p.colors, p.colors, 'col', sp.kind === 'repeated' ? 'Earns ↓ vs →' : 'Earns ↓ vs →') +
+    `<p class="small muted">${sp.kind === 'repeated' ? `Exact expected values over ${evo.cfg.rounds} round(s). ` : ''}Shaded = best reply to that column.</p>`;
+  const rows = p.names.map((nm, i) => {
+    const e = GT.range(M.length).map(k => k === i ? 1 : 0), r = GT.essTest(M, e), fi = GT.fitness(M, e);
+    const list = q => q ? p.names.filter((_, k) => q[k] > 1e-6).map(esc).join(', ') : '';
+    const strict = r.ess && fi.every((v, k) => k === i || v < fi[i] - 1e-9);
+    const reason = r.ess ? (strict ? 'Every other strategy earns strictly less against it.' : 'Strategies that tie against it do worse among themselves.')
+      : !r.nash ? `${list(r.mutant)} earns more against it, so it can invade.` : `${list(r.mutant)} earns as much against it and is not pushed out.`;
+    return `<tr><td style="color:${p.colors[i]};font-weight:650">${esc(p.short[i])}</td><td><span class="badge ${r.nash ? 'ne' : ''}">${r.nash ? 'yes' : 'no'}</span></td><td><span class="badge ${r.ess ? 'ne' : ''}">${r.ess ? 'yes' : 'no'}</span></td><td class="small">${reason}</td></tr>`;
+  }).join('');
+  $('evo-ess').innerHTML = `<table class="data"><tr><th>All play</th><th>Nash?</th><th>ESS?</th><th>Reason</th></tr>${rows}</table><p class="small">Each row tests a population of one pure strategy against every possible mutant. A strategy can be a symmetric Nash equilibrium (no mutant earns <i>more</i>) yet fail to be an ESS (a mutant earns <i>as much</i> and is not pushed out).</p>`;
+}
+
+function renderEvoConcept() {
+  $('evo-intro').innerHTML = `<div class="intro">${INTRO.evo}</div>${lessonHTML('evo')}`;
+  syncEvo(false);
+  renderEvo();
+}
+
+function loadScenario(name) {
+  const sc = SCENARIOS[name];
+  $('evo-rounds').value = sc.rounds; $('evo-noise').value = sc.noise; $('evo-gens').value = sc.gens;
+  evo.init[evoKey(evoSpec())] = [sc.init.slice()];
+  syncEvo(true);
+}
+
+function evoDefaults() {
+  state.evoMode = 'game';
+  delete evo.init[evoKey(evoSpec())];
+  Object.keys(evo.init).filter(k => k.startsWith(state.id + '|')).forEach(k => delete evo.init[k]);
+  $('evo-scn').value = 'all';
+  $('evo-rounds').value = 10; $('evo-noise').value = 0; $('evo-gens').value = 200; $('evo-pop').value = 200;
+  $('evo-model').value = 'rk4'; $('evo-dt').value = 0.2; $('evo-mut').value = 0.002; $('evo-speed').value = 12;
+  syncEvo(true);
+}
+
+/* =====================================================================
+   SECTION K — CONCEPT 8: EVOLUTIONARILY STABLE STRATEGY
+   Symmetric games: exact ESS test for any size (single population).
+   Asymmetric games: strict Nash equilibria are the ESS (Selten, 1980).
+   ===================================================================== */
+const ess = {timer:null, list:[]};
+const uMix = (M, x, y) => GT.dot(x, GT.fitness(M, y));
+const mixName = (names, p) => { const s = p.map((v, i) => [v, i]).filter(([v]) => v > 1e-7); return s.length === 1 ? `All ${names[s[0][1]]}` : 'Mix: ' + s.map(([v, i]) => `${names[i]} ${fmt(v)}`).join(', '); };
+const unit = (n, i) => GT.range(n).map(k => k === i ? 1 : 0);
+
+function essCard(g, e) {
+  const M = g.A, names = g.rows, p = e.p, f = GT.fitness(M, p), pure = p.findIndex(v => v > 1 - 1e-9), q = e.mutant;
+  let why;
+  if (e.ess) {
+    const ties = names.filter((_, k) => k !== pure && Math.abs(f[k] - e.v) < 1e-7);
+    if (pure >= 0 && !ties.length) why = `<b>Strict:</b> against ${esc(names[pure])} every other strategy earns less (${names.map((nm, k) => k === pure ? '' : `${esc(nm)}: ${fmt(f[k])}`).filter(Boolean).join(', ')} versus ${fmt(e.v)}). A mutant is out-earned at once.`;
+    else if (pure >= 0) why = `<b>Tie, then second condition:</b> ${ties.map(esc).join(', ')} earns the same (${fmt(e.v)}) against residents, so the tie-break decides. Residents do better against those mutants than the mutants do against each other, so the mutants shrink.`;
+    else why = `Every strategy in the mix earns ${fmt(e.v)} against it, so the first condition ties on the whole support. The second condition holds for every mutant (verified exactly by a quadratic-form test), so the mix is restored after any small invasion.`;
+  } else if (q) {
+    const pp = uMix(M, p, p), qp = uMix(M, q, p), pq = uMix(M, p, q), qq = uMix(M, q, q);
+    why = `A mutant playing <b>${esc(mixName(names, q))}</b> is not expelled: against residents it earns u(q,p) = ${fmt(qp)} versus u(p,p) = ${fmt(pp)}${Math.abs(qp - pp) < 1e-7 ? ' (a tie)' : ''}, and the tie-break needs u(p,q) > u(q,q), but ${fmt(pq)} ${pq > qq + 1e-9 ? '>' : '≤'} ${fmt(qq)}. ${pq > qq + 1e-9 ? '' : 'Mutants do at least as well among themselves, so they can spread or drift.'}`;
+  } else why = 'A mutant is not expelled.';
+  return `<div class="eq" style="border-left-color:${e.ess ? 'var(--ne)' : '#d97706'}"><h4>${esc(mixName(names, p))}</h4><span class="badge ne">Nash ✓</span><span class="badge ${e.ess ? 'ne' : 'warn'}">ESS ${e.ess ? '✓' : '✗'}</span><p class="small">${why}</p></div>`;
+}
+
+function renderEssSym(g, a) {
+  const M = g.A, names = g.rows, n = g.m, list = ess.list = GT.symmetricEquilibria(M);
+  const off = a.pure.filter(([i, j]) => i !== j);
+  $('ess-sym').hidden = false; $('ess-asym').hidden = true;
+  $('ess-main').innerHTML = `<p><span class="badge">Symmetric game: one population</span> Both players share the same strategies and mirrored payoffs, so a strategy is judged against copies of itself and against rare mutants.</p>` +
+    (list.length ? list.map(e => essCard(g, e)).join('') : '<p>No isolated symmetric equilibrium (payoff ties).</p>') +
+    (off.length ? `<p class="small"><b>Not ESS candidates:</b> ${off.map(([i, j]) => cellText(g, i, j)).join(', ')} ${off.length > 1 ? 'are' : 'is'} a Nash equilibrium in which the two players play <i>different</i> strategies. A single homogeneous population cannot play it, so it cannot be an ESS.</p>` : '') +
+    `<p class="small muted">Nash equilibrium asks only whether a deviation <i>gains</i>. ESS also asks whether a mutant that ties can <i>spread</i>. That extra test is why ESS is a refinement.</p>`;
+  const rs = $('ess-res'), ms = $('ess-mut'), oldR = rs.value;
+  rs.innerHTML = list.map((e, k) => `<option value="${k}">${esc(mixName(names, e.p))} (${e.ess ? 'ESS' : 'not ESS'})</option>`).join('');
+  if (list.length && [...rs.options].some(o => o.value === oldR)) rs.value = oldR;
+  const refreshMut = () => {
+    const e = list[+rs.value], keep = ms.value;
+    ms.innerHTML = (e && e.mutant ? `<option value="w">Worst-case mutant: ${esc(mixName(names, e.mutant))}</option>` : '') + names.map((nm, k) => `<option value="${k}">All ${esc(nm)}</option>`).join('');
+    ms.value = [...ms.options].some(o => o.value === keep) ? keep : ms.options[0].value;
+  };
+  ess.refreshMut = refreshMut; refreshMut();
+  $('ess-lab-wrap').hidden = !list.length;
+  renderInvasion();
+  const two = n === 2;
+  $('ess-phase-card').hidden = !two;
+  if (two) renderPhase();
+}
+
+function renderInvasion() {
+  const g = G(), M = g.A, list = ess.list, e = list[+$('ess-res').value];
+  if (!e) return;
+  const ms = $('ess-mut').value, q = ms === 'w' ? e.mutant : unit(g.m, +ms), eps = +$('ess-eps').value, p = e.p;
+  $('ess-eps-v').textContent = pct(eps);
+  const mix = p.map((v, i) => (1 - eps) * v + eps * q[i]), fr = uMix(M, p, mix), fm = uMix(M, q, mix);
+  const same = p.every((v, i) => Math.abs(v - q[i]) < 0.005), diff = fr - fm;
+  const verdict = same ? '<span class="badge">The mutant plays the same strategy as the resident. Choose a different mutant.</span>'
+    : diff > 1e-9 ? '<span class="badge ne">Mutants repelled: residents earn more, so the mutant share shrinks</span>'
+    : diff < -1e-9 ? '<span class="badge bad">Invasion succeeds: mutants earn more, so their share grows</span>'
+    : '<span class="badge warn">Neutral: equal payoffs, nothing pushes the mutants out</span>';
+  const pp = uMix(M, p, p), qp = uMix(M, q, p), pq = uMix(M, p, q), qq = uMix(M, q, q);
+  $('ess-invade').innerHTML = barsHTML([{label:'Resident fitness', value:fr, color:'var(--p1)'}, {label:'Mutant fitness', value:fm, color:'var(--p2)'}]) +
+    `<p style="margin-top:8px">${verdict}</p>
+    <div class="scroll"><table class="data" style="width:auto"><tr><th>ESS test</th><th>Value</th></tr><tr><td>u(p,p), resident vs resident</td><td>${fmt(pp)}</td></tr><tr><td>u(q,p), mutant vs resident</td><td>${fmt(qp)}</td></tr><tr><td>u(p,q), resident vs mutant</td><td>${fmt(pq)}</td></tr><tr><td>u(q,q), mutant vs mutant</td><td>${fmt(qq)}</td></tr></table></div>
+    <p class="small muted">ESS needs u(p,p) &gt; u(q,p), or a tie there and u(p,q) &gt; u(q,q). After the invasion the population mixes as ${fmt(1 - eps)}·p + ${fmt(eps)}·q. A large ε can overturn even a true ESS, since ESS only guarantees resistance to <i>small</i> invasions.</p>`;
+}
+
+function renderPhase() {
+  const g = G(), M = g.A, start = +$('ess-start').value;
+  $('ess-start-v').textContent = start.toFixed(2);
+  const W = 520, H = 250, L = 40, R = 14, T = 14, B = 34;
+  const gf = p => { const f0 = p * M[0][0] + (1 - p) * M[0][1], f1 = p * M[1][0] + (1 - p) * M[1][1]; return p * (1 - p) * (f0 - f1); };
+  const xs = GT.range(101).map(i => i / 100), amp = Math.max(1e-6, ...xs.map(p => Math.abs(gf(p))));
+  const X = p => L + p * (W - L - R), Y = v => T + (1 - (v / amp + 1) / 2) * (H - T - B), zero = Y(0);
+  let s = `<svg class="chart" id="ess-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Replicator phase plot" style="cursor:crosshair">
+    <line x1="${L}" x2="${W - R}" y1="${zero}" y2="${zero}" stroke="#94a3b8"/>
+    <polyline fill="none" stroke="#7c3aed" stroke-width="3" points="${xs.map(p => `${X(p)},${Y(gf(p))}`).join(' ')}"/>`;
+  for (let p = 0.08; p < 0.95; p += 0.14) {
+    const v = gf(p); if (Math.abs(v) < 1e-9) continue;
+    const dir = v > 0 ? 1 : -1;
+    s += `<path d="M${X(p) - 7 * dir} ${zero - 6}L${X(p) + 7 * dir} ${zero}L${X(p) - 7 * dir} ${zero + 6}Z" fill="#334155"/>`;
+  }
+  ess.list.forEach(e => s += `<circle cx="${X(e.p[0])}" cy="${zero}" r="8" fill="${e.ess ? 'var(--ne)' : '#fff'}" stroke="${e.ess ? '#fff' : '#d97706'}" stroke-width="3"><title>${esc(mixName(g.rows, e.p))}</title></circle>`);
+  s += `<line id="ess-mark" x1="${X(start)}" x2="${X(start)}" y1="${T}" y2="${H - B}" stroke="var(--p1)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  [0, .25, .5, .75, 1].forEach(v => s += `<text x="${X(v)}" y="${H - 18}" font-size="11" text-anchor="middle" fill="#64748b">${v}</text>`);
+  s += `<text x="${W / 2}" y="${H - 3}" font-size="11" text-anchor="middle" fill="#64748b">p = share playing ${esc(g.rows[0])}</text><text x="6" y="${T + 8}" font-size="11" fill="#64748b">dp/dt</text></svg>`;
+  $('ess-phase').innerHTML = s;
+}
+
+function runFlow() {
+  clearInterval(ess.timer);
+  const g = G(), M = g.A, start = +$('ess-start').value;
+  let x = [start, 1 - start], t = 0;
+  ess.timer = setInterval(() => {
+    const before = x[0];
+    x = GT.replicator(M, x, 0.2); t++;
+    const mark = $('ess-mark'); if (!mark) { clearInterval(ess.timer); return; }
+    const px = 40 + x[0] * 466;
+    mark.setAttribute('x1', px); mark.setAttribute('x2', px);
+    const still = Math.abs(x[0] - before) < 1e-5, done = still || t >= 400;
+    $('ess-flow-out').innerHTML = `Time ${(t * 0.2).toFixed(1)}: share of ${esc(g.rows[0])} = <b>${fmt(x[0])}</b>${done ? (still ? ' — the population has come to rest.' : ' — still moving; stopped here.') : ''}`;
+    if (done) clearInterval(ess.timer);
+  }, 40);
+}
+
+function renderEssAsym(g, a) {
+  $('ess-sym').hidden = true; $('ess-asym').hidden = false;
+  const strict = ([i, j]) => GT.rowBest(g.A, j).set.length === 1 && GT.colBest(g.B, i).set.length === 1;
+  let h = `<p><span class="badge">Role-asymmetric game: two populations</span> The players have different roles${g.m !== g.n ? ' and different numbers of strategies' : ' or payoffs'}, so there is no single strategy to test against copies of itself. In such games the evolutionarily stable states are exactly the <b>strict</b> Nash equilibria (Selten, 1980): strict means every possible deviation strictly loses, so any mutant is out-earned.</p>`;
+  if (!a.pure.length) h += '<p><span class="badge warn">No pure equilibrium, so no ESS</span> Only a mixed equilibrium can exist, and mixed equilibria are never ESS in role-asymmetric games.</p>';
+  else h += a.pure.slice(0, 4).map(c => {
+    const [i, j] = c, st = strict(c);
+    const inv = (role, s, now, after) => `<tr><td><span class="p${role}">P${role}</span> mutant ${esc((role === 1 ? g.rows : g.cols)[s])}</td><td>${fmt(after)} vs ${fmt(now)}</td><td><span class="badge ${after < now - 1e-9 ? 'ne' : after > now + 1e-9 ? 'bad' : 'warn'}">${after < now - 1e-9 ? 'repelled' : after > now + 1e-9 ? 'invades' : 'tie: not repelled'}</span></td></tr>`;
+    const rows = [];
+    for (let s = 0; s < g.m; s++) if (s !== i) rows.push(inv(1, s, g.A[i][j], g.A[s][j]));
+    for (let t = 0; t < g.n; t++) if (t !== j) rows.push(inv(2, t, g.B[i][j], g.B[i][t]));
+    return `<div class="eq" style="border-left-color:${st ? 'var(--ne)' : '#d97706'}"><h4>${cellName(g, i, j)}</h4><span class="badge ne">Nash ✓</span><span class="badge ${st ? 'ne' : 'warn'}">ESS ${st ? '✓ (strict)' : '✗ (weak)'}</span>
+      <div class="scroll"><table class="data"><tr><th>Rare mutant</th><th>Mutant payoff vs resident</th><th>Outcome</th></tr>${rows.join('')}</table></div>
+      <p class="small">${st ? 'Every mutant earns strictly less than the resident, so the equilibrium is restored after any small invasion.' : 'At least one mutant ties with the residents, so nothing pushes it out: the equilibrium is Nash but not evolutionarily stable.'}</p></div>`;
+  }).join('') + (a.pure.length > 4 ? `<p class="small muted">${a.pure.length - 4} more pure equilibria not shown.</p>` : '');
+  $('ess-asym-main').innerHTML = h;
+  $('ess-mixed').innerHTML = '<span class="badge">Searching mixed equilibria…</span>';
+  getMixed('essmix', g, res => {
+    const mixed = res.list.filter(e => !e.pure);
+    $('ess-mixed').innerHTML = mixed.length ? `<h4>Mixed equilibria: Nash, but not ESS</h4>` + mixed.slice(0, 3).map(e => `<div class="eq mixed"><p>Player 1: ${mixText(g.rows, e.x, 'p1')}<br>Player 2: ${mixText(g.cols, e.y, 'p2')}</p><span class="badge ne">Nash ✓</span><span class="badge warn">ESS ✗</span>
+      <p class="small">Every strategy in each population's support earns the same against the other population's mix, so a mutant that shifts weight is neither rewarded nor punished. Nothing pulls the population back; in simulation the populations orbit or drift (see Evolutionary Game Theory).</p></div>`).join('') : '<p class="small muted">No mixed equilibrium exists to compare.</p>';
+  });
+}
+
+function renderEssWinner() {
+  const host = $('ess-winner'); host.innerHTML = '';
+  if (!evo.spec || evo.sig !== evoSigNow() || evo.gen === 0) return;
+  const g = G(), a = GT.analyze(g), sp = evo.spec;
+  let t;
+  if (sp.kind === 'single') {
+    const x = evo.x[0], lead = x.indexOf(Math.max(...x)), r = GT.essTest(g.A, unit(g.m, lead));
+    t = `After ${evo.gen} generations of the simulation, <b>${esc(g.rows[lead])}</b> is the most common strategy (${pct(x[lead])}). The exact test says all-${esc(g.rows[lead])} is ${r.ess ? 'an <b>ESS</b>' : r.nash ? 'a Nash equilibrium but <b>not an ESS</b>' : '<b>not even a Nash equilibrium</b>'}.`;
+  } else if (sp.kind === 'double') {
+    const li = evo.x[0].indexOf(Math.max(...evo.x[0])), lj = evo.x[1].indexOf(Math.max(...evo.x[1])), ne = a.br1[li][lj] && a.br2[li][lj];
+    const st = ne && GT.rowBest(g.A, lj).set.length === 1 && GT.colBest(g.B, li).set.length === 1;
+    t = `After ${evo.gen} generations the most common strategies are ${cellName(g, li, lj)}. That profile is ${st ? 'a strict Nash equilibrium, hence an <b>ESS</b>' : ne ? 'a Nash equilibrium but not strict, so <b>not an ESS</b>' : '<b>not</b> an equilibrium'}.`;
+  } else t = `The repeated-game tournament compares five strategies; its own ESS table is on the Evolutionary Game Theory tab.`;
+  host.innerHTML = `<div class="lesson"><b>Simulation check.</b> ${t} Being most common in a finite simulation never proves stability; only the invasion test does.</div>`;
+}
+
+function renderESS() {
+  const g = G(), a = GT.analyze(g);
+  clearInterval(ess.timer);
+  $('ess-intro').innerHTML = `<div class="intro">${INTRO.ess}</div>${lessonHTML('ess')}`;
+  $('ess-flow-out').textContent = '';
+  if (GT.isSymmetric(g)) renderEssSym(g, a); else renderEssAsym(g, a);
+  renderEssWinner();
+}
+
+/* =====================================================================
+   SECTION L — EVENT WIRING AND START-UP
+   ===================================================================== */
+/* Navigation */
+$('nav-concepts').innerHTML = CONCEPTS.map((c, i) => `<button role="tab" id="nav-c-${c.id}" data-concept="${c.id}" aria-selected="false"><span class="num">${i + 1}</span>${esc(c.label)}</button>`).join('');
+$('nav-lib').onclick = () => showView('lib');
+$('lib-resume').onclick = () => { showView('game'); };
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o) { openGame(o.dataset.open); return; }
+  const card = e.target.closest('.gcard');
+  if (card) { openGame(card.dataset.id); return; }
+  const cb = e.target.closest('[data-concept]');
+  if (cb) setConcept(cb.dataset.concept);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('gcard')) openGame(e.target.dataset.id); });
+
+/* Overview */
+const pickMini = e => { const td = e.target.closest('td[data-i]'); if (td) { cur().sel = [+td.dataset.i, +td.dataset.j]; if (state.concept === 'br') { stopDynamics(); br.fixed = br.who === 2 ? +td.dataset.j : +td.dataset.i; } refresh(false, true); } };
+$('ov-matrix').addEventListener('click', pickMini);
+$('ov-matrix').addEventListener('keydown', e => { if (e.key === 'Enter') pickMini(e); });
+$('ov-toggle').onclick = () => { const c = $('ov').classList.toggle('compact'); $('ov-toggle').textContent = c ? 'Expand overview' : 'Collapse overview'; };
+$('ov-reset').onclick = resetGame;
+$('ov-change').onclick = () => showView('lib');
+
+/* Payoff Matrix concept */
+['mx-m', 'mx-n'].forEach(id => {
+  $(id).innerHTML = GT.range(9).map(i => `<option value="${i + 2}">${i + 2}</option>`).join('');
+  $(id).addEventListener('change', () => resizeGame(+$('mx-m').value, +$('mx-n').value));
+});
+$('mx-rename').onclick = () => { const g = G(), t = $('mx-names').value; g.rows = GT.range(g.m).map(i => nameFor(t, 1, i)); g.cols = GT.range(g.n).map(j => nameFor(t, 2, j)); refresh(); };
+$('mx-random').onclick = () => {
+  const g = G(), r = +$('mx-range').value, lo = r === 10 ? 0 : -r, rand = () => lo + Math.floor(Math.random() * (r - lo + 1));
+  g.A = g.A.map(row => row.map(rand)); g.B = g.B.map(row => row.map(rand));
+  $('mx-msg').textContent = ''; refresh();
+};
+$('mx-reset').onclick = resetGame;
+['mx-showbr', 'mx-showne'].forEach(id => $(id).addEventListener('change', () => refresh(false, true)));
+['mx-s1', 'mx-s2'].forEach((id, p) => $(id).addEventListener('change', e => { cur().sel[p] = +e.target.value; refresh(false, true); }));
+
+/* Best Response */
+$('br-who').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stopDynamics(); br.who = +b.dataset.v; br.fixed = cur().sel[br.who - 1]; refresh(); });
+$('br-fixed').addEventListener('change', e => { stopDynamics(); br.fixed = +e.target.value; refresh(); });
+$('br-play').onclick = playDynamics;
+$('br-stop').onclick = () => { stopDynamics(); refresh(); };
+$('br-reset').onclick = resetGame;
+
+/* Mixed explore sliders */
+$('mix-explore').addEventListener('input', updateIndiff);
+
+/* Evolution */
+$('evo-mode').addEventListener('change', e => { state.evoMode = e.target.value; syncEvo(true); });
+$('evo-scn').addEventListener('change', e => loadScenario(e.target.value));
+$('evo-init').addEventListener('input', e => {
+  const el = e.target; if (!el.dataset.k) return;
+  evo.init[evoKey(evoSpec())][+el.dataset.k][+el.dataset.i] = +el.value;
+  resetEvo();
+});
+['evo-rounds', 'evo-noise', 'evo-gens', 'evo-pop', 'evo-model', 'evo-dt', 'evo-mut'].forEach(id => $(id).addEventListener('input', resetEvo));
+$('evo-speed').addEventListener('input', () => { evoLabels(); if (evo.running) { pauseEvo(); runEvo(); } });
+$('evo-run').onclick = runEvo;
+$('evo-step').onclick = () => { stepEvo(); renderEvo(); };
+$('evo-reset').onclick = resetEvo;
+$('evo-defaults').onclick = evoDefaults;
+
+/* ESS */
+$('ess-res').addEventListener('input', () => { if (ess.refreshMut) ess.refreshMut(); renderInvasion(); });
+['ess-mut', 'ess-eps'].forEach(id => $(id).addEventListener('input', renderInvasion));
+$('ess-start').addEventListener('input', () => { clearInterval(ess.timer); $('ess-flow-out').textContent = ''; renderPhase(); });
+$('ess-flow').onclick = runFlow;
+$('ess-reset').onclick = resetGame;
+$('ess-phase').addEventListener('click', e => {
+  const svg = $('ess-svg'); if (!svg) return;
+  const box = svg.getBoundingClientRect(), p = ((e.clientX - box.left) / box.width * 520 - 40) / (520 - 40 - 14);
+  $('ess-start').value = Math.min(1, Math.max(0, p)).toFixed(2);
+  clearInterval(ess.timer); $('ess-flow-out').textContent = '';
+  renderPhase();
+});
+
+/* start-up: the library is the home screen */
+buildLibrary();
+showView('lib');
+
+</script>
+</body>
+</html>
