@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Random Forest Simulator</title>
+<style>
+:root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--line2:#cbd5e1;--soft:#f8fafc;--accent:#2563eb}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.app{display:grid;grid-template-columns:minmax(400px,520px) minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid var(--line);padding:18px 16px 28px;position:sticky;top:0;height:100vh;overflow-y:auto}
+main{padding:16px 18px;min-width:0}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+section{margin:0 0 16px}
+h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2 select{text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px;padding:3px 6px}
+button,select{font:inherit}
+button{border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){background:var(--soft);border-color:#94a3b8}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8}
+select,input[type=text],input[type=number]{border:1px solid var(--line2);border-radius:8px;padding:6px 8px;color:var(--ink);background:#fff;font:inherit;min-width:0}
+input:focus,select:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hint{color:var(--muted);font-size:12px;margin:6px 0 0}
+
+/* features */
+.addrow,.frow{display:grid;grid-template-columns:minmax(0,1fr) 172px auto;gap:6px;margin-bottom:6px}
+.frow{grid-template-columns:minmax(0,1fr) 172px 32px}
+.frow .x{padding:4px 0;color:var(--muted)}
+.frow .x:hover{color:#b91c1c;border-color:#fca5a5;background:#fef2f2}
+.empty-f{color:var(--muted);font-size:12.5px;padding:4px 0}
+
+/* target */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.seg button{text-align:left;line-height:1.3;padding:8px 10px}
+.seg button small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.seg button.on{border-color:var(--accent);background:#eff6ff;color:#1e40af}
+.seg button.on small{color:#3b82f6}
+
+/* table */
+.tablewrap{border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;margin-bottom:8px}
+table{border-collapse:separate;border-spacing:0;width:max-content;font-size:13px}
+th{position:sticky;top:0;z-index:1;background:var(--soft);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+th small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+th.tgt{background:#eff6ff;color:#1e40af}
+th.tgt small{color:#3b82f6}
+td{padding:2px 3px;border-bottom:1px solid #f1f5f9;transition:background .1s}
+td.n{color:var(--muted);text-align:center;width:30px;font-size:12px}
+.tablewrap td input,.tablewrap td select{width:85px;border:1px solid transparent;border-radius:6px;padding:5px 6px;background:transparent}
+.tablewrap td input:hover,.tablewrap td select:hover{border-color:var(--line2)}
+.tablewrap td input:focus,.tablewrap td select:focus{outline:none;border-color:var(--accent);background:#fff}
+.tablewrap td.t input{font-weight:600}
+.tablewrap td input.bad,.tablewrap td select.bad{border-color:#f87171;background:#fef2f2}
+td .rdel{border:0;background:transparent;padding:2px 7px;color:#94a3b8}
+td .rdel:hover{color:#b91c1c;background:#fef2f2}
+tr.hl td{background:#dbeafe}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:2px 0 14px;font-size:12.5px;color:var(--muted)}
+.opts label{display:flex;gap:6px;align-items:center}
+.opts input{width:70px;padding:4px 6px}
+#bBuild{width:100%;padding:10px;font-size:15px}
+#msg{margin-top:10px;font-size:12.5px;border-radius:8px;padding:0}
+#msg.err,#msg.warn,#msg.ok{padding:8px 10px}
+#msg.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+#msg.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+#msg.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+
+/* forest settings */
+.field{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px;font-size:12.5px;color:var(--muted)}
+.field input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
+.field .ctl{display:flex;gap:8px;align-items:center;min-width:0}
+.field .ctl select{flex:1}
+.field output{font-weight:700;color:var(--ink);min-width:22px;text-align:right;font-size:14px}
+.pcts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:1}
+.pcts button.on{border-color:var(--accent);background:#eff6ff;color:#1e40af;font-weight:600}
+#oSeed{width:110px}
+
+/* stage */
+.stage{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;height:calc(100vh - 32px);min-height:640px;overflow:hidden;background:#fff}
+.stagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.stagehead .title{font-weight:700;font-size:13.5px}
+.stagehead .title small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:1px}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
+.legend .it{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:10px;border:1.5px solid;border-radius:3px}
+.legend i.dn{background:#fff;border-color:#334155}
+.legend i.lf{border-radius:99px}
+.legend i.ramp{width:54px;border-color:#93c5fd;background:linear-gradient(90deg,#eff6ff,#93c5fd)}
+.legend i.rt{height:0;border:0;border-top:3px solid #ea580c;border-radius:0}
+.zoom{display:flex;gap:4px}
+.zoom button{padding:3px 9px;font-size:13px}
+
+/* test record */
+.query{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:flex-end;padding:9px 14px;border-bottom:1px solid var(--line);max-height:132px;overflow:auto;flex:none}
+.query .qt{font-weight:700;font-size:12.5px;align-self:center;margin-right:2px}
+.query label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
+.query select,.query input{padding:4px 6px;font-size:13px;width:112px}
+
+/* trees */
+.treewrap{flex:1;min-height:0;overflow:auto;padding:12px;position:relative;scrollbar-gutter:stable}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
+.card{border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0;overflow:hidden}
+.card.wide{grid-column:1/-1}
+.card.flash{border-color:var(--accent);box-shadow:0 0 0 3px #bfdbfe}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--soft)}
+.chead b{font-size:13px}
+.chead .meta{color:var(--muted);font-size:11.5px;margin-left:6px}
+.chead button{padding:1px 8px;font-size:12px}
+.sample{display:flex;flex-wrap:wrap;gap:3px;padding:7px 10px;max-height:62px;overflow:auto;border-bottom:1px dashed var(--line);font-size:11px;align-items:center}
+.sample span{border:1px solid var(--line);border-radius:5px;padding:0 5px;font-variant-numeric:tabular-nums}
+.sample span.dup{background:#fffbeb;border-color:#fcd34d;color:#92400e;font-weight:600}
+.sample span.q{outline:2px solid #ea580c}
+.sample em{font-style:normal;color:var(--muted);margin-right:3px}
+.svgbox{overflow:auto;padding:8px;max-height:420px}
+.svgbox svg{display:block;margin:0 auto}
+.out{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.out b{display:inline-block;font-size:14px;color:var(--ink);border:1.5px solid var(--line2);border-radius:99px;padding:1px 12px;margin-left:4px}
+.out .note{font-size:11.5px;text-align:right}
+.out .note.warn{color:#92400e}
+.ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+
+/* forest result */
+.result{display:grid;grid-template-columns:200px minmax(0,1fr);border-top:2px solid var(--line2);flex:none}
+.final{padding:10px 14px;background:#eff6ff;border-right:1px solid #bfdbfe;color:#1e40af;display:flex;flex-direction:column;justify-content:center}
+.final .k{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.final .v{font-size:28px;font-weight:800;line-height:1.15;overflow-wrap:anywhere;color:var(--ink)}
+.final .s{font-size:12px}
+.tally{padding:8px 14px;max-height:156px;overflow:auto;min-width:0}
+.vrow{display:grid;grid-template-columns:minmax(0,90px) 1fr 108px;gap:8px;align-items:center;font-size:12.5px;padding:1px 0}
+.vrow>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrow .bar{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}
+.vrow .bar i{display:block;height:100%}
+.vrow.win{font-weight:700}
+.vrow span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.tchips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.tchips button{padding:1px 8px;font-size:11.5px;border-radius:99px}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#334155;overflow-wrap:anywhere}
+.stagefoot{display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center;padding:9px 14px;border-top:1px solid var(--line);background:var(--soft);min-height:42px}
+.chip{font-size:12px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:2px 10px}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.good{border-color:#86efac;background:#f0fdf4;color:#15803d}
+.chip.stale{border-color:#fde68a;background:#fffbeb;color:#92400e}
+
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.node{cursor:pointer}
+.node rect{transition:stroke .1s,stroke-width .1s}
+.node.route rect{stroke:#ea580c;stroke-width:3}
+.node.hv rect{stroke:#2563eb;stroke-width:3}
+.node.pin rect{stroke:#2563eb;stroke-width:3.4}
+.node.pin{filter:drop-shadow(0 0 5px rgba(37,99,235,.5))}
+path.edge{fill:none;stroke:#94a3b8;stroke-width:1.6}
+path.edge.route{stroke:#ea580c;stroke-width:3}
+path.edge.on{stroke:#2563eb;stroke-width:2.6}
+.elab rect{fill:#fff;stroke:#e2e8f0}
+.elab text{font-size:11.5px;font-weight:500;fill:#475569}
+.elab.route rect{stroke:#fdba74;fill:#fff7ed}
+.elab.route text{fill:#9a3412}
+.elab.on rect{stroke:#93c5fd;fill:#eff6ff}
+.elab.on text{fill:#1e40af}
+
+/* tooltip */
+.tip{position:fixed;z-index:50;max-width:400px;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.16);padding:10px 12px;font-size:12.5px;pointer-events:none;display:none}
+.tip .th{font-size:13px;margin-bottom:4px}
+.tip .big{display:flex;justify-content:space-between;gap:14px;align-items:baseline;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:5px 9px;margin:4px 0 6px;color:#1e40af}
+.tip .big b{font-size:16px;font-variant-numeric:tabular-nums}
+.tip .f{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#334155}
+.tip .m{color:var(--muted);margin:5px 0}
+.tip .path{color:var(--muted);font-size:11.5px;margin-bottom:5px;border-bottom:1px dashed var(--line);padding-bottom:5px}
+.tip table{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:4px}
+.tip th{text-align:left;color:var(--muted);font-weight:600;padding:2px 6px 2px 0;position:static;background:none;border:0;white-space:nowrap}
+.tip td{padding:2px 6px 2px 0;border:0;font-variant-numeric:tabular-nums}
+.tip .sub{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:8px 0 3px}
+.tip .cand{display:grid;grid-template-columns:minmax(0,120px) 1fr 54px;gap:6px;align-items:center;font-size:11.5px;padding:1px 0}
+.tip .cand .bar{height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden}
+.tip .cand .bar i{display:block;height:100%;background:#94a3b8}
+.tip .cand.ch{font-weight:700;color:#1e40af}
+.tip .cand.ch .bar i{background:#2563eb}
+.tip .cand span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.tip .cand span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.tip.pinned{border-color:#2563eb;box-shadow:0 10px 28px rgba(37,99,235,.22);z-index:49}
+.pinbadge{font-size:11px;font-weight:600;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:2px 8px;margin-bottom:7px}
+.holdhint{font-size:11.5px;color:var(--muted);margin-top:5px}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .stage{height:auto;min-height:0}
+  .treewrap{flex:none;max-height:70vh}
+  .query{max-height:none}
+}
+@media (max-width:560px){
+  .result{grid-template-columns:minmax(0,1fr)}
+  .final{border-right:0;border-bottom:1px solid #bfdbfe}
+  .field{grid-template-columns:minmax(0,1fr);gap:3px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Random Forest Simulator</h1>
+  <p class="sub">Describe your data, grow a forest of ID3 trees on random samples, and see how each tree votes.</p>
+
+  <section>
+    <h2>Features</h2>
+    <div class="addrow">
+      <input type="text" id="fName" placeholder="New feature, e.g. Outlook" aria-label="Feature name">
+      <select id="fType" aria-label="Feature type">
+        <option value="string">String</option>
+        <option value="bool">Boolean (Yes / No)</option>
+        <option value="int">Integer</option>
+        <option value="num">Numerical value</option>
+      </select>
+      <button id="bAddF">+ Add</button>
+    </div>
+    <div id="fList"></div>
+  </section>
+
+  <section>
+    <h2>Target</h2>
+    <input type="text" id="tName" aria-label="Target name" style="width:100%" placeholder="Target name, e.g. Play">
+    <div class="seg" id="modeSeg">
+      <button data-m="cls">Classification<small>ID3 · Information Gain</small></button>
+      <button data-m="reg">Regression<small>ID3 · Std. Deviation Reduction</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Dataset
+      <select id="preset" aria-label="Load an example">
+        <option value="">Load an example…</option>
+        <option value="xbox">Buy XBOX (from the notebook)</option>
+        <option value="tennis">Play Tennis (categorical)</option>
+        <option value="weather">Play Tennis (numeric values)</option>
+        <option value="golf">Golf hours played (regression)</option>
+      </select>
+    </h2>
+    <div class="tablewrap"><table id="tbl"></table></div>
+    <div class="row">
+      <button id="bAddR">+ Add record</button>
+      <button id="bClearR">Clear records</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Forest</h2>
+    <div class="field"><label for="oTrees">Estimators (trees)</label>
+      <div class="ctl"><input type="range" id="oTrees" min="1" max="20" step="1" value="5"><output id="oTreesV">5</output></div></div>
+    <div class="field"><span>Sample size per tree</span>
+      <div class="ctl"><div class="pcts" id="pctSeg" role="group" aria-label="Sample size per tree">
+        <button data-p="25">25%</button><button data-p="50">50%</button><button data-p="75">75%</button>
+      </div></div></div>
+    <div class="field"><label for="oMax">Features per split</label>
+      <div class="ctl"><select id="oMax">
+        <option value="auto">Auto (random subset)</option>
+        <option value="all">All features (bagging only)</option>
+        <option value="1">1 random feature</option>
+        <option value="2">2 random features</option>
+        <option value="3">3 random features</option>
+      </select></div></div>
+    <div class="field"><label for="oDepth">Max depth</label>
+      <div class="ctl"><input type="number" id="oDepth" min="1" step="1" placeholder="∞" style="width:110px"></div></div>
+    <div class="field" id="lStop" hidden><label for="oStop">Stop when SD ≤</label>
+      <div class="ctl"><input type="number" id="oStop" min="0" step="any" value="0" style="width:110px"></div></div>
+    <div class="field"><label for="oSeed">Random seed</label>
+      <div class="ctl"><input type="number" id="oSeed" step="1" min="0" value="42"><button id="bSeed" title="Pick a new seed and rebuild">Resample</button></div></div>
+    <button class="primary" id="bBuild">Build forest</button>
+    <div id="msg" role="status"></div>
+    <p class="hint">Each tree draws its own records at random <b>with replacement</b>, so a record can appear twice or not at all (“out-of-bag”). Auto tries √p of the p features at each split for classification and p/3 for regression (rounded down, at least 1).</p>
+  </section>
+</aside>
+
+<main>
+  <div class="stage">
+    <div class="stagehead">
+      <div>
+        <div class="title">Random forest<small id="sSub"></small></div>
+        <div class="legend" id="legend"></div>
+        <div class="holdhint">Hover a node to see its calculation · click it to hold, click again (or press Esc) to release</div>
+      </div>
+      <div class="zoom">
+        <button id="zOut" title="Zoom out" aria-label="Zoom out">−</button>
+        <button id="zFit" title="Fit each tree to its card">Fit</button>
+        <button id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="query" id="query"></div>
+    <div class="treewrap" id="wrap">
+      <div class="ph" id="ph">Press <b>&nbsp;Build forest&nbsp;</b> to grow the trees.</div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="result" id="result" aria-live="polite" hidden></div>
+    <div class="stagefoot" id="foot"></div>
+  </div>
+</main>
+</div>
+<div class="tip" id="tip"></div>
+<div class="tip pinned" id="ptip"></div>
+<div id="dls"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+const mctx=document.createElement('canvas').getContext('2d');
+const meas=(s,w,px)=>{mctx.font=w+' '+px+'px '+FONT;return mctx.measureText(s).width;};
+const clip=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+const fmt=(x,d)=>{const v=+x.toFixed(d==null?4:d);return Object.is(v,-0)?'0':String(v);};
+const f4=x=>(Math.abs(x)<5e-5?0:x).toFixed(4);
+const isNum=t=>t==='int'||t==='num';
+const TYPE_LABEL={bool:'Boolean',string:'String',int:'Integer',num:'Numerical'};
+const MAX_ROWS=500;
+
+/* ================= state ================= */
+let fid=0;
+const MAX_TREES=20;
+const S={features:[],target:{name:'Target',mode:'cls'},rows:[],dirty:false,forest:null,D:null,zoom:null,colors:null,ramp:null,pct:50,query:{},qrow:null};
+
+/* ================= example datasets ================= */
+const PRESETS={
+  xbox:{mode:'cls',target:'Buy_XBOX',q:['≤30','medium','Yes','Fair'],
+    feats:[['Age','string'],['Income','string'],['Student','bool'],['Credit_Rating','string']],
+    cols:[
+      ['≤30','≤30','31…40','>40','>40','>40','31…40','≤30','≤30','>40','≤30','31…40','31…40','>40'],
+      ['high','high','high','medium','low','low','low','medium','low','medium','medium','medium','high','medium'],
+      ['no','no','no','no','yes','yes','yes','no','yes','yes','yes','no','yes','no'],
+      ['Fair','Excellent','Fair','Fair','Fair','Excellent','Excellent','Fair','Fair','Fair','Excellent','Excellent','Fair','Excellent'],
+      ['no','no','yes','yes','yes','no','yes','no','yes','yes','yes','yes','yes','no']]},
+  tennis:{mode:'cls',target:'Play',q:['Sunny','Cool','High','Strong'],
+    feats:[['Outlook','string'],['Temperature','string'],['Humidity','string'],['Wind','string']],
+    cols:[
+      ['Sunny','Sunny','Overcast','Rain','Rain','Rain','Overcast','Sunny','Sunny','Rain','Sunny','Overcast','Overcast','Rain'],
+      ['Hot','Hot','Hot','Mild','Cool','Cool','Cool','Mild','Cool','Mild','Mild','Mild','Hot','Mild'],
+      ['High','High','High','High','Normal','Normal','Normal','High','Normal','Normal','Normal','High','Normal','High'],
+      ['Weak','Strong','Weak','Weak','Weak','Strong','Strong','Weak','Weak','Weak','Strong','Strong','Weak','Strong'],
+      ['No','No','Yes','Yes','Yes','No','Yes','No','Yes','Yes','Yes','Yes','Yes','No']]},
+  weather:{mode:'cls',target:'Play',q:['Sunny','66','90','Yes'],
+    feats:[['Outlook','string'],['Temperature','int'],['Humidity','int'],['Windy','bool']],
+    cols:[
+      ['Sunny','Sunny','Overcast','Rainy','Rainy','Rainy','Overcast','Sunny','Sunny','Rainy','Sunny','Overcast','Overcast','Rainy'],
+      [85,80,83,70,68,65,64,72,69,75,75,72,81,71],
+      [85,90,86,96,80,70,65,95,70,80,70,90,75,91],
+      ['No','Yes','No','No','No','Yes','Yes','No','No','No','Yes','Yes','No','Yes'],
+      ['no','no','yes','yes','yes','no','yes','no','yes','yes','yes','yes','yes','no']]},
+  golf:{mode:'reg',target:'Hours_Played',q:['Rainy','Mild','Normal','No'],
+    feats:[['Outlook','string'],['Temp','string'],['Humidity','string'],['Windy','bool']],
+    cols:[
+      ['Rainy','Rainy','Overcast','Sunny','Sunny','Sunny','Overcast','Rainy','Rainy','Sunny','Rainy','Overcast','Overcast','Sunny'],
+      ['Hot','Hot','Hot','Mild','Cool','Cool','Cool','Mild','Cool','Mild','Mild','Mild','Hot','Mild'],
+      ['High','High','High','High','Normal','Normal','Normal','High','Normal','Normal','Normal','High','Normal','High'],
+      ['No','Yes','No','No','No','Yes','Yes','No','No','No','Yes','Yes','No','Yes'],
+      [25,30,46,45,52,23,43,35,38,46,48,52,44,30]]}
+};
+
+function loadPreset(key){
+  const p=PRESETS[key];if(!p)return;
+  S.features=p.feats.map(([name,type])=>({id:'f'+(++fid),name,type}));
+  S.target={name:p.target,mode:p.mode};
+  const n=p.cols[0].length;
+  S.rows=[];
+  for(let i=0;i<n;i++){
+    const v={};
+    S.features.forEach((f,j)=>{
+      let x=p.cols[j][i];
+      if(f.type==='bool')x=/^y/i.test(String(x))?'Yes':'No';
+      v[f.id]=String(x);
+    });
+    v.t=String(p.cols[p.cols.length-1][i]);
+    S.rows.push({v});
+  }
+  S.query={};S.qrow=null;
+  S.features.forEach((f,j)=>{S.query[f.id]=p.q[j];});
+  renderAll();
+  build();
+}
+
+/* ================= left panel: rendering ================= */
+function renderFeatures(){
+  const el=$('fList');
+  if(!S.features.length){el.innerHTML='<div class="empty-f">No features yet — add one above.</div>';return;}
+  el.innerHTML=S.features.map(f=>`<div class="frow" data-f="${f.id}">
+    <input type="text" class="fn" value="${esc(f.name)}" aria-label="Feature name">
+    <select class="ft" aria-label="Feature type">${Object.keys(TYPE_LABEL).map(t=>`<option value="${t}"${t===f.type?' selected':''}>${t==='bool'?'Boolean (Yes / No)':t==='num'?'Numerical value':TYPE_LABEL[t]}</option>`).join('')}</select>
+    <button class="x" title="Remove feature" aria-label="Remove feature">×</button></div>`).join('');
+}
+
+function cellHTML(r,key,f){
+  const val=S.rows[r].v[key]??'';
+  const base=`data-r="${r}" data-k="${key}"`;
+  const isT=key==='t';
+  if(!isT&&f.type==='bool')
+    return `<select ${base}><option value="">–</option><option value="Yes"${val==='Yes'?' selected':''}>Yes</option><option value="No"${val==='No'?' selected':''}>No</option></select>`;
+  if(isT?S.target.mode==='reg':isNum(f.type))
+    return `<input type="number" size="4" step="${!isT&&f.type==='int'?1:'any'}" value="${esc(val)}" ${base}>`;
+  return `<input type="text" size="4" value="${esc(val)}" list="dl-${key}" ${base}>`;
+}
+
+function renderTable(){
+  const tb=$('tbl');
+  let h='<thead><tr><th>#</th>';
+  S.features.forEach(f=>{h+=`<th>${esc(f.name)}<small>${TYPE_LABEL[f.type]}</small></th>`;});
+  h+=`<th class="tgt">${esc(S.target.name||'Target')}<small>target · ${S.target.mode==='cls'?'class':'number'}</small></th><th></th></tr></thead><tbody>`;
+  S.rows.forEach((row,r)=>{
+    h+=`<tr data-r="${r}"><td class="n">${r+1}</td>`;
+    S.features.forEach(f=>{h+=`<td>${cellHTML(r,f.id,f)}</td>`;});
+    h+=`<td class="t">${cellHTML(r,'t')}</td><td><button class="rdel" title="Delete record" aria-label="Delete record">×</button></td></tr>`;
+  });
+  if(!S.rows.length)h+=`<tr><td colspan="${S.features.length+3}" style="padding:14px;color:var(--muted);text-align:center">No records yet.</td></tr>`;
+  tb.innerHTML=h+'</tbody>';
+  updateDatalists();
+}
+
+function updateDatalists(){
+  let h='';
+  const cols=S.features.filter(f=>f.type==='string').map(f=>f.id);
+  if(S.target.mode==='cls')cols.push('t');
+  cols.forEach(k=>{
+    const seen=new Set();
+    S.rows.forEach(r=>{const v=(r.v[k]||'').trim();if(v)seen.add(v);});
+    h+=`<datalist id="dl-${k}">${[...seen].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+  });
+  $('dls').innerHTML=h;
+}
+
+function renderMode(){
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.target.mode));
+  $('lStop').hidden=S.target.mode!=='reg';
+  $('tName').value=S.target.name;
+}
+function renderAll(){renderFeatures();renderMode();renderTable();}
+
+/* ================= left panel: events ================= */
+function say(kind,html){const m=$('msg');m.className=kind||'';m.innerHTML=html||'';}
+function setDirty(v){
+  S.dirty=v;
+  if(S.forest){renderFoot();refresh();}
+}
+function nameClash(name,exceptId){
+  const n=name.trim().toLowerCase();
+  if(S.target.name.trim().toLowerCase()===n&&exceptId!=='t')return true;
+  return S.features.some(f=>f.id!==exceptId&&f.name.trim().toLowerCase()===n);
+}
+
+function addFeature(){
+  const inp=$('fName'),name=inp.value.trim(),type=$('fType').value;
+  if(!name){say('err','Give the new feature a name first.');inp.focus();return;}
+  if(nameClash(name)){say('err',`“${esc(name)}” is already used by another column.`);inp.focus();return;}
+  const f={id:'f'+(++fid),name,type};
+  S.features.push(f);S.rows.forEach(r=>{r.v[f.id]='';});
+  inp.value='';say('');setDirty(true);
+  renderFeatures();renderTable();inp.focus();
+}
+$('bAddF').onclick=addFeature;
+$('fName').addEventListener('keydown',e=>{if(e.key==='Enter')addFeature();});
+
+function convertValue(val,type){
+  val=(val||'').trim();
+  if(type==='bool'){if(/^(yes|y|true|1)$/i.test(val))return 'Yes';if(/^(no|n|false|0)$/i.test(val))return 'No';return '';}
+  if(type==='int'){const x=Number(val);return val!==''&&Number.isInteger(x)?String(x):'';}
+  if(type==='num'){const x=Number(val);return val!==''&&Number.isFinite(x)?String(x):'';}
+  return val;
+}
+
+$('fList').addEventListener('change',e=>{
+  const row=e.target.closest('.frow');if(!row)return;
+  const f=S.features.find(x=>x.id===row.dataset.f);if(!f)return;
+  if(e.target.classList.contains('fn')){
+    const name=e.target.value.trim();
+    if(!name||nameClash(name,f.id)){say('err',!name?'A feature needs a name.':`“${esc(name)}” is already used by another column.`);e.target.value=f.name;return;}
+    f.name=name;say('');
+  }else if(e.target.classList.contains('ft')){
+    f.type=e.target.value;
+    S.rows.forEach(r=>{r.v[f.id]=convertValue(r.v[f.id],f.type);});
+    say('');
+  }
+  setDirty(true);renderTable();
+});
+$('fList').addEventListener('click',e=>{
+  if(!e.target.closest('.x'))return;
+  const id=e.target.closest('.frow').dataset.f;
+  S.features=S.features.filter(f=>f.id!==id);
+  S.rows.forEach(r=>{delete r.v[id];});
+  say('');setDirty(true);renderFeatures();renderTable();
+});
+
+$('tName').addEventListener('change',e=>{
+  const name=e.target.value.trim();
+  if(!name||nameClash(name,'t')){say('err',!name?'The target needs a name.':`“${esc(name)}” is already used by a feature.`);e.target.value=S.target.name;return;}
+  S.target.name=name;say('');setDirty(true);renderTable();
+});
+$('modeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.m===S.target.mode)return;
+  S.target.mode=b.dataset.m;
+  say('');setDirty(true);renderMode();renderTable();
+});
+
+$('preset').onchange=e=>{const k=e.target.value;e.target.value='';if(k){$('oDepth').value='';loadPreset(k);}};
+
+$('bAddR').onclick=()=>{
+  if(S.rows.length>=MAX_ROWS){say('err',`This simulator holds up to ${MAX_ROWS} records.`);return;}
+  const v={t:''};S.features.forEach(f=>{v[f.id]='';});
+  S.rows.push({v});say('');setDirty(true);renderTable();
+  const w=document.querySelector('.tablewrap');w.scrollTop=w.scrollHeight;
+  const first=document.querySelector(`#tbl tr[data-r="${S.rows.length-1}"] input, #tbl tr[data-r="${S.rows.length-1}"] select`);
+  if(first)first.focus();
+};
+$('bClearR').onclick=()=>{S.rows=[];say('');setDirty(true);renderTable();};
+
+const tbl=$('tbl');
+tbl.addEventListener('input',e=>{
+  const el=e.target;if(!el.dataset||el.dataset.r==null)return;
+  S.rows[+el.dataset.r].v[el.dataset.k]=el.value;
+  el.classList.remove('bad');setDirty(true);
+});
+tbl.addEventListener('change',e=>{
+  const el=e.target;if(!el.dataset||el.dataset.r==null)return;
+  S.rows[+el.dataset.r].v[el.dataset.k]=el.value;
+  el.classList.remove('bad');setDirty(true);updateDatalists();
+});
+tbl.addEventListener('click',e=>{
+  if(!e.target.closest('.rdel'))return;
+  const r=+e.target.closest('tr').dataset.r;
+  S.rows.splice(r,1);say('');setDirty(true);renderTable();
+});
+
+/* ================= ID3 core ================= */
+function prepare(){
+  const errs=[],feats=S.features,rows=S.rows;
+  if(!feats.length)return{fatal:'Add at least one feature first.'};
+  if(rows.length<2)return{fatal:'Add at least two records first.'};
+  const reg=S.target.mode==='reg';
+  const D={mode:S.target.mode,features:feats.map(f=>({id:f.id,name:f.name,type:f.type})),n:rows.length,vals:{},order:{},y:[],classes:[],tname:S.target.name};
+  feats.forEach(f=>{
+    const col=[],canon=new Map(),order=[];
+    rows.forEach((r,i)=>{
+      const raw=String(r.v[f.id]==null?'':r.v[f.id]).trim();
+      if(raw===''){errs.push({r:i,k:f.id,msg:`Record ${i+1} · ${esc(f.name)} is empty`});col.push(null);return;}
+      if(isNum(f.type)){
+        const x=Number(raw);
+        if(!Number.isFinite(x)||(f.type==='int'&&!Number.isInteger(x))){errs.push({r:i,k:f.id,msg:`Record ${i+1} · ${esc(f.name)} must be ${f.type==='int'?'a whole number':'a number'}`});col.push(null);return;}
+        col.push(x);return;
+      }
+      if(f.type==='bool'&&raw!=='Yes'&&raw!=='No'){errs.push({r:i,k:f.id,msg:`Record ${i+1} · ${esc(f.name)} must be Yes or No`});col.push(null);return;}
+      const key=raw.toLowerCase();
+      if(!canon.has(key)){canon.set(key,raw);order.push(raw);}
+      col.push(canon.get(key));
+    });
+    D.vals[f.id]=col;
+    D.order[f.id]=f.type==='bool'?['Yes','No']:order;
+  });
+  const canon=new Map();
+  rows.forEach((r,i)=>{
+    const raw=String(r.v.t==null?'':r.v.t).trim();
+    if(raw===''){errs.push({r:i,k:'t',msg:`Record ${i+1} · target ${esc(S.target.name)} is empty`});D.y.push(null);return;}
+    if(reg){
+      const x=Number(raw);
+      if(!Number.isFinite(x)){errs.push({r:i,k:'t',msg:`Record ${i+1} · target ${esc(S.target.name)} must be a number for regression`});D.y.push(null);return;}
+      D.y.push(x);return;
+    }
+    const key=raw.toLowerCase();
+    if(!canon.has(key)){canon.set(key,raw);D.classes.push(raw);}
+    D.y.push(canon.get(key));
+  });
+  return{D,errs};
+}
+
+/* one ID3 tree on the record indices in `sample` (duplicates allowed) */
+function buildTree(D,sample,opts,rand){
+  const reg=D.mode==='reg';
+  let nid=0;const all=[];
+
+  const H=(cs,n)=>{let e=0;for(const c of cs)if(c>0){const p=c/n;e-=p*Math.log2(p);}return e;};
+  function stats(idx){
+    const n=idx.length;
+    if(!reg){
+      const m=new Map();
+      for(const i of idx){const l=D.y[i];m.set(l,(m.get(l)||0)+1);}
+      const counts=D.classes.filter(c=>m.has(c)).map(c=>[c,m.get(c)]);
+      return{n,counts,imp:H(counts.map(c=>c[1]),n)};
+    }
+    let s=0;for(const i of idx)s+=D.y[i];
+    const mean=s/n;let q=0;for(const i of idx){const d=D.y[i]-mean;q+=d*d;}
+    const sd=Math.sqrt(q/n);
+    return{n,mean,sd,imp:sd,vals:idx.map(i=>D.y[i])};
+  }
+  function finish(br,n,pimp){
+    let w=0;
+    for(const b of br){b.st=stats(b.rows);b.w=b.rows.length/n;w+=b.w*b.st.imp;}
+    return{branches:br,weighted:w,score:pimp-w};
+  }
+  function evalCat(f,idx,pimp){
+    const g=new Map();
+    for(const i of idx){const v=D.vals[f.id][i];if(!g.has(v))g.set(v,[]);g.get(v).push(i);}
+    if(g.size<2)return null;
+    const br=D.order[f.id].filter(v=>g.has(v)).map(v=>({label:v,test:{k:'cat',v},rows:g.get(v)}));
+    return finish(br,idx.length,pimp);
+  }
+  function evalNum(f,idx,pimp){
+    const v=D.vals[f.id];
+    const s=idx.slice().sort((a,b)=>v[a]-v[b]||a-b);
+    let best=null;
+    for(let k=0;k<s.length-1;k++){
+      const lo=v[s[k]],hi=v[s[k+1]];
+      if(lo===hi)continue;
+      const t=f.type==='int'?lo:+((lo+hi)/2).toPrecision(10);
+      const r=finish([
+        {label:'≤ '+fmt(t),test:{k:'le',t},rows:s.slice(0,k+1)},
+        {label:'> '+fmt(t),test:{k:'gt',t},rows:s.slice(k+1)}],s.length,pimp);
+      if(!best||r.score>best.score+1e-12){best=r;best.t=t;}
+    }
+    return best;
+  }
+  const majority=counts=>{let b=counts[0];for(const c of counts)if(c[1]>b[1])b=c;return b[0];};
+
+  function grow(idx,depth,used,path,parent){
+    const st=stats(idx);
+    const node={id:nid++,depth,rows:idx,n:idx.length,st,path,parent,children:[],leaf:true};
+    node.pred=reg?st.mean:majority(st.counts);
+    all.push(node);
+    let reason=null;
+    if(reg?st.sd<=Math.max(opts.stopSD,1e-12):st.counts.length===1)reason='pure';
+    else if(opts.maxDepth&&depth>=opts.maxDepth)reason='depth';
+    const cands=[];
+    let pool=[];
+    if(!reason){
+      pool=D.features.filter(f=>isNum(f.type)||!used.has(f.id));
+      const order=pool.slice();
+      if(opts.m<order.length){                       // random feature subset for this node
+        for(let i=order.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+      }
+      let tried=0;
+      for(const f of order){
+        if(tried>=opts.m&&cands.length)break;        // keep drawing only if nothing can split yet
+        tried++;
+        const r=isNum(f.type)?evalNum(f,idx,st.imp):evalCat(f,idx,st.imp);
+        if(r){r.f=f;cands.push(r);}
+      }
+      node.tried=tried;
+      if(!cands.length)reason='nosplit';
+    }
+    if(reason){node.reason=reason;return node;}
+    cands.sort((a,b)=>D.features.indexOf(a.f)-D.features.indexOf(b.f));
+    let best=cands[0];
+    for(const c of cands)if(c.score>best.score+1e-12)best=c;
+    node.leaf=false;
+    node.split={f:best.f,score:best.score,weighted:best.weighted,pimp:st.imp,t:best.t,branches:best.branches,pool:pool.length,
+      cands:cands.map(c=>({f:c.f,score:c.score,t:c.t,chosen:c===best}))};
+    const used2=new Set(used);if(!isNum(best.f.type))used2.add(best.f.id);
+    for(const b of best.branches){
+      const cond=isNum(best.f.type)?`${best.f.name} ${b.label}`:`${best.f.name} = ${b.label}`;
+      const ch=grow(b.rows,depth+1,used2,path.concat(cond),node);
+      ch.edge=b.label;ch.test=b.test;
+      node.children.push(ch);
+    }
+    return node;
+  }
+  const root=grow(sample,0,new Set(),[],null);
+  return{root,all};
+}
+
+/* ================= forest ================= */
+/* mulberry32: small seeded generator so a forest can be reproduced */
+function rng(seed){
+  let a=seed>>>0;
+  return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+}
+function featuresPerSplit(choice,p,mode){
+  if(choice==='all')return p;
+  if(choice==='auto')return Math.max(1,Math.floor(mode==='reg'?p/3:Math.sqrt(p)));
+  return Math.min(p,+choice);
+}
+function buildForest(D,opts){
+  const size=Math.max(1,Math.round(D.n*opts.pct/100));
+  const trees=[];
+  for(let t=0;t<opts.trees;t++){
+    const rand=rng(Math.imul(opts.seed+1,2654435761)+Math.imul(t+1,40503));
+    const sample=[],count=new Array(D.n).fill(0);
+    for(let k=0;k<size;k++){const i=Math.floor(rand()*D.n);sample.push(i);count[i]++;}   // with replacement
+    sample.sort((a,b)=>a-b);
+    trees.push({i:t,sample,count,...buildTree(D,sample,opts,rand)});
+  }
+  return{trees,size,pct:opts.pct,m:opts.m,p:D.features.length};
+}
+
+/* send one record down a tree; `get` returns the record's value for a feature id */
+function walk(root,get){
+  let n=root;const route=[n];
+  while(!n.leaf){
+    const f=n.split.f,v=get(f.id);
+    const nx=n.children.find(c=>{const t=c.test;return t.k==='cat'?v===t.v:t.k==='le'?v<=t.t:v>t.t;});
+    if(!nx)return{pred:n.pred,node:n,route,missing:{f:f.name,v}};   // value never seen in this sample
+    n=nx;route.push(n);
+  }
+  return{pred:n.pred,node:n,route,missing:null};
+}
+
+/* combine tree outputs: majority vote (classes) or mean (numbers) */
+function aggregate(D,outs){
+  const k=outs.length;
+  if(D.mode==='reg'){
+    const values=outs.map(o=>o.pred);
+    return{value:values.reduce((a,b)=>a+b,0)/k,values,k};
+  }
+  const votes=new Map(D.classes.map(c=>[c,0])),prob=new Map(D.classes.map(c=>[c,0]));
+  outs.forEach(o=>{
+    votes.set(o.pred,votes.get(o.pred)+1);
+    o.node.st.counts.forEach(([c,m])=>prob.set(c,prob.get(c)+m/o.node.n/k));
+  });
+  const top=Math.max(...votes.values());
+  const tied=D.classes.filter(c=>votes.get(c)===top);
+  let value=tied[0];
+  tied.forEach(c=>{if(prob.get(c)>prob.get(value)+1e-12)value=c;});
+  return{value,votes,prob,tied,k};
+}
+
+/* ================= build action ================= */
+function readSettings(){
+  const dep=parseInt($('oDepth').value,10),stop=parseFloat($('oStop').value),seed=parseInt($('oSeed').value,10);
+  const trees=Math.max(1,Math.min(MAX_TREES,parseInt($('oTrees').value,10)||5));
+  return{trees,pct:S.pct,maxDepth:dep>0?dep:0,stopSD:stop>0?stop:0,seed:seed>=0?seed:0};
+}
+function build(){
+  document.querySelectorAll('#tbl .bad').forEach(el=>el.classList.remove('bad'));
+  const p=prepare();
+  if(p.fatal){say('err',p.fatal);return;}
+  if(p.errs.length){
+    p.errs.forEach(e=>{const el=document.querySelector(`#tbl [data-r="${e.r}"][data-k="${e.k}"]`);if(el)el.classList.add('bad');});
+    const shown=p.errs.slice(0,4).map(e=>e.msg).join('<br>');
+    say('err',`<b>Can’t build yet.</b><br>${shown}${p.errs.length>4?`<br>…and ${p.errs.length-4} more (highlighted in red).`:''}`);
+    return;
+  }
+  const opts=readSettings();
+  opts.m=featuresPerSplit($('oMax').value,p.D.features.length,p.D.mode);
+  releaseAll();
+  S.D=p.D;S.forest=buildForest(p.D,opts);S.zoom=null;S.dirty=false;
+  if(S.qrow!=null&&S.qrow>=S.D.n)S.qrow=null;
+  assignColors();
+  renderQuery();renderForest();renderLegend();updateOutputs();
+  const F=S.forest;
+  say('ok',`Grew <b>${F.trees.length}</b> tree${F.trees.length===1?'':'s'}, each from <b>${F.size}</b> random draw${F.size===1?'':'s'} out of ${S.D.n} records (${F.pct}%).`);
+}
+$('bBuild').onclick=build;
+$('bSeed').onclick=()=>{$('oSeed').value=Math.floor(Math.random()*100000);build();};
+
+/* ================= settings events ================= */
+function renderPct(){document.querySelectorAll('#pctSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.p===S.pct));}
+$('pctSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  S.pct=+b.dataset.p;renderPct();setDirty(true);
+});
+$('oTrees').addEventListener('input',e=>{$('oTreesV').textContent=e.target.value;setDirty(true);});
+['oMax','oDepth','oStop','oSeed'].forEach(id=>$(id).addEventListener('change',()=>setDirty(true)));
+
+/* ================= colours ================= */
+const PALETTE=[['#dcfce7','#16a34a'],['#fee2e2','#dc2626'],['#dbeafe','#2563eb'],['#fef3c7','#d97706'],['#ede9fe','#7c3aed'],['#ccfbf1','#0d9488'],['#fce7f3','#db2777'],['#e2e8f0','#475569']];
+function assignColors(){
+  const D=S.D;
+  if(D.mode==='reg'){
+    const vals=S.forest.trees.flatMap(t=>t.all.filter(n=>n.leaf).map(n=>n.pred));
+    S.ramp={min:Math.min(...vals),max:Math.max(...vals)};S.colors=null;return;
+  }
+  S.ramp=null;
+  const m=new Map(),used=new Set();
+  D.classes.forEach(c=>{
+    const k=c.toLowerCase();
+    if(/^(yes|true|y)$/.test(k)){m.set(c,PALETTE[0]);used.add(0);}
+    else if(/^(no|false|n)$/.test(k)){m.set(c,PALETTE[1]);used.add(1);}
+  });
+  let pi=0;
+  D.classes.forEach(c=>{
+    if(m.has(c))return;
+    while(used.has(pi%PALETTE.length)&&used.size<PALETTE.length)pi++;
+    m.set(c,PALETTE[pi%PALETTE.length]);used.add(pi%PALETTE.length);pi++;
+  });
+  S.colors=m;
+}
+function predStyle(pred){
+  if(S.colors){const c=S.colors.get(pred)||PALETTE[7];return{fill:c[0],stroke:c[1]};}
+  const r=S.ramp,t=r.max>r.min?Math.max(0,Math.min(1,(pred-r.min)/(r.max-r.min))):0.5;
+  const lerp=(a,b)=>Math.round(a+(b-a)*t);
+  return{fill:`rgb(${lerp(239,147)},${lerp(246,197)},${lerp(255,253)})`,stroke:'#3b82f6'};
+}
+const show=pred=>S.D.mode==='reg'?fmt(pred,2):String(pred);
+
+/* ================= tree layout & SVG ================= */
+const NODE_H=32,LEVEL=88,MARGIN=10,GAP=10;
+function layout(root){
+  let maxDepth=0;
+  (function size(n){
+    n.label=n.leaf?clip(show(n.pred),18):clip(n.split.f.name,18);
+    n.w=Math.max(48,meas(n.label,600,13)+22);
+    n.elab=n.edge==null?'':clip(n.edge,16);
+    n.elw=n.elab?meas(n.elab,500,11.5)+14:0;
+    n.slot=Math.max(n.w,n.elw)+GAP;
+    let sum=0;
+    n.children.forEach(c=>{size(c);sum+=c.bw;});
+    n.cw=sum;n.bw=Math.max(n.slot,sum);
+    if(n.depth>maxDepth)maxDepth=n.depth;
+  })(root);
+  (function place(n,x0){
+    n.y=MARGIN+n.depth*LEVEL+NODE_H/2;
+    if(!n.children.length){n.x=x0+n.bw/2;return;}
+    let cur=x0+(n.bw-n.cw)/2;
+    n.children.forEach(c=>{place(c,cur);cur+=c.bw;});
+    const a=n.children[0],b=n.children[n.children.length-1];
+    n.x=n.cw>=n.slot?(a.x+b.x)/2:x0+n.bw/2;
+  })(root,MARGIN);
+  return{W:root.bw+2*MARGIN,H:maxDepth*LEVEL+NODE_H+2*MARGIN};
+}
+
+function svgFor(tree){
+  tree.dims=layout(tree.root);
+  let edges='',labels='',nodes='';
+  tree.all.forEach(n=>{
+    if(n.parent){
+      const p=n.parent,pb=p.y+NODE_H/2,ct=n.y-NODE_H/2,my=pb+17;
+      edges+=`<path class="edge" data-c="${n.id}" d="M${p.x},${pb} V${my} H${n.x} V${ct}"/>`;
+      labels+=`<g class="elab" data-c="${n.id}"><rect x="${n.x-n.elw/2}" y="${ct-27}" width="${n.elw}" height="18" rx="9"/><text x="${n.x}" y="${ct-18}" text-anchor="middle" dominant-baseline="central">${esc(n.elab)}</text></g>`;
+    }
+    const x=n.x-n.w/2,y=n.y-NODE_H/2,st=n.leaf?predStyle(n.pred):{fill:'#fff',stroke:'#334155'};
+    nodes+=`<g class="node" data-id="${n.id}"><rect x="${x}" y="${y}" width="${n.w}" height="${NODE_H}" rx="${n.leaf?NODE_H/2:7}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.8"/><text x="${n.x}" y="${n.y}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="${n.leaf?700:600}" fill="#0f172a">${esc(n.label)}</text></g>`;
+  });
+  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tree.dims.W} ${tree.dims.H}" role="img" aria-label="Decision tree ${tree.i+1}">${edges}${labels}${nodes}</svg>`;
+}
+
+function renderForest(){
+  const F=S.forest,D=S.D;
+  $('ph').style.display='none';
+  $('grid').innerHTML=F.trees.map(t=>{
+    const uniq=t.count.filter(c=>c>0).length;
+    const chips=t.count.map((c,r)=>c?`<span data-row="${r}" class="${c>1?'dup':''}" title="Record ${r+1} drawn ${c} time${c>1?'s':''}">#${r+1}${c>1?'×'+c:''}</span>`:'').join('');
+    return`<article class="card" data-t="${t.i}">
+      <div class="chead"><div><b>Tree ${t.i+1}</b><span class="meta">${uniq} unique · ${D.n-uniq} out-of-bag</span></div><button class="wbtn" title="Widen or shrink this card">⤢</button></div>
+      <div class="sample"><em>Sample</em>${chips}</div>
+      <div class="svgbox">${svgFor(t)}</div>
+      <div class="out"></div></article>`;
+  }).join('');
+  applyScale();
+}
+
+function applyScale(){
+  if(!S.forest)return;
+  document.querySelectorAll('#grid .card').forEach(card=>{
+    const t=S.forest.trees[+card.dataset.t],svg=card.querySelector('svg'),box=card.querySelector('.svgbox');
+    const s=S.zoom==null?Math.max(0.6,Math.min(1,(box.clientWidth-16)/t.dims.W)):S.zoom;
+    svg.setAttribute('width',Math.floor(t.dims.W*s));
+    svg.setAttribute('height',Math.floor(t.dims.H*s));
+  });
+  positionPinned();
+}
+function zoomBy(k){
+  if(!S.forest)return;
+  S.zoom=Math.max(0.35,Math.min(2.2,(S.zoom==null?0.85:S.zoom)*k));applyScale();
+}
+$('zIn').onclick=()=>zoomBy(1.2);
+$('zOut').onclick=()=>zoomBy(1/1.2);
+$('zFit').onclick=()=>{S.zoom=null;applyScale();};
+new ResizeObserver(()=>{if(S.zoom==null)applyScale();}).observe($('wrap'));
+
+/* ================= test record ================= */
+function renderQuery(){
+  const D=S.D;
+  D.features.forEach(f=>{
+    let v=S.qrow!=null?String(D.vals[f.id][S.qrow]):S.query[f.id];
+    if(!isNum(f.type)){
+      const hit=D.order[f.id].find(o=>o.toLowerCase()===String(v).toLowerCase());
+      // a yes/no value stays valid even when the data only holds one of the two
+      v=hit!=null?hit:String(D.vals[f.id][0]);
+    }else if(v==null||v===''||!Number.isFinite(Number(v)))v=String(D.vals[f.id][0]);
+    S.query[f.id]=v;
+  });
+  let h='<span class="qt">Test record</span>';
+  h+=`<label>Copy from data<select id="qRow"><option value="">Custom</option>${D.y.map((_,i)=>`<option value="${i}"${S.qrow===i?' selected':''}>Record ${i+1}</option>`).join('')}</select></label>`;
+  D.features.forEach(f=>{
+    h+=`<label>${esc(f.name)}`;
+    if(isNum(f.type))h+=`<input type="number" step="${f.type==='int'?1:'any'}" data-q="${f.id}" value="${esc(S.query[f.id])}">`;
+    else h+=`<select data-q="${f.id}">${D.order[f.id].map(o=>`<option${o===S.query[f.id]?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    h+='</label>';
+  });
+  $('query').innerHTML=h;
+}
+$('query').addEventListener('input',e=>{
+  const id=e.target.dataset.q;if(!id)return;
+  S.query[id]=e.target.value;S.qrow=null;$('qRow').value='';
+  updateOutputs();
+});
+$('query').addEventListener('change',e=>{
+  if(e.target.id!=='qRow')return;
+  S.qrow=e.target.value===''?null:+e.target.value;
+  renderQuery();updateOutputs();
+});
+
+/* ================= outputs: each tree, then the forest ================= */
+let outs=null;
+function queryGetter(){
+  const D=S.D,vals={},missing=[];
+  D.features.forEach(f=>{
+    const raw=String(S.query[f.id]).trim();
+    if(isNum(f.type)){
+      if(raw===''||!Number.isFinite(Number(raw)))missing.push(f.name);
+      vals[f.id]=Number(raw);
+    }else vals[f.id]=raw;
+  });
+  return{get:id=>vals[id],missing};
+}
+
+function updateOutputs(){
+  const F=S.forest,D=S.D;if(!F)return;
+  const q=queryGetter(),ok=!q.missing.length;
+  outs=ok?F.trees.map(t=>walk(t.root,q.get)):null;
+  document.querySelectorAll('#grid .card').forEach(card=>{
+    const t=F.trees[+card.dataset.t],o=outs&&outs[t.i];
+    card.querySelectorAll('.route').forEach(e=>e.classList.remove('route'));
+    card.querySelectorAll('.sample span').forEach(e=>e.classList.toggle('q',+e.dataset.row===S.qrow));
+    const box=card.querySelector('.out');
+    if(!o){box.innerHTML='<span>Output</span><span class="note warn">Fill in the test record</span>';return;}
+    o.route.forEach(n=>{
+      card.querySelectorAll(`.node[data-id="${n.id}"],[data-c="${n.id}"]`).forEach(e=>e.classList.add('route'));
+    });
+    let note='',warn=false;
+    if(o.missing){note=`${o.missing.f} = ${o.missing.v} not in this branch’s sample → ${D.mode==='reg'?'node mean':'node majority'}`;warn=true;}
+    else if(S.qrow!=null)note=t.count[S.qrow]?`record ${S.qrow+1} was in this sample`:`record ${S.qrow+1} is out-of-bag here`;
+    const st=predStyle(o.pred);
+    box.innerHTML=`<span>Output<b style="background:${st.fill};border-color:${st.stroke}">${esc(show(o.pred))}</b></span><span class="note${warn?' warn':''}">${esc(note)}</span>`;
+  });
+  renderResult(q.missing);renderFoot();
+}
+
+function renderResult(missing){
+  const D=S.D,el=$('result'),reg=D.mode==='reg';
+  el.hidden=false;
+  const label=reg?'Average prediction':'Majority vote';
+  if(!outs){
+    el.innerHTML=`<div class="final"><span class="k">${label}</span><span class="v">–</span></div><div class="tally">Enter a value for ${missing.map(esc).join(', ')}.</div>`;
+    return;
+  }
+  const a=aggregate(D,outs),k=a.k;
+  const actual=S.qrow!=null?`<span class="s">Actual in data: <b>${esc(show(D.y[S.qrow]))}</b></span>`:'';
+  const chips=`<div class="tchips">${outs.map((o,i)=>{const s=predStyle(o.pred);return`<button data-go="${i}" style="background:${s.fill};border-color:${s.stroke}" title="Show tree ${i+1}">T${i+1}: ${esc(clip(show(o.pred),14))}</button>`;}).join('')}</div>`;
+  let left,right;
+  if(reg){
+    left=`<span class="v">${fmt(a.value,3)}</span><span class="s">mean of ${k} tree output${k>1?'s':''}</span>`;
+    right=`<div class="formula">(${a.values.map(v=>fmt(v,2)).join(' + ')}) / ${k} = <b>${fmt(a.value,3)}</b></div>`
+      +`<div class="formula">lowest ${fmt(Math.min(...a.values),2)} · highest ${fmt(Math.max(...a.values),2)}</div>${chips}`;
+  }else{
+    const n=a.votes.get(a.value);
+    left=`<span class="v">${esc(a.value)}</span><span class="s">${n} of ${k} tree${k>1?'s':''} (${Math.round(100*n/k)}%)</span>`;
+    if(a.tied.length>1)left+='<span class="s">Tie: settled by the higher average leaf probability, then data order</span>';
+    right=D.classes.map(c=>{
+      const v=a.votes.get(c),s=S.colors.get(c);
+      return`<div class="vrow${c===a.value?' win':''}"><span title="${esc(c)}">${esc(c)}</span><span class="bar"><i style="width:${100*v/k}%;background:${s[1]}"></i></span><span>${v} vote${v===1?'':'s'} · ${Math.round(100*v/k)}%</span></div>`;
+    }).join('')+chips;
+  }
+  el.innerHTML=`<div class="final"><span class="k">${label}</span>${left}${actual}</div><div class="tally">${right}</div>`;
+}
+
+function showTree(i){
+  const card=document.querySelector(`#grid .card[data-t="${i}"]`);if(!card)return;
+  card.scrollIntoView({behavior:'smooth',block:'nearest'});
+  card.classList.add('flash');setTimeout(()=>card.classList.remove('flash'),1200);
+}
+$('result').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)showTree(+b.dataset.go);});
+
+/* ================= legend & footer ================= */
+function renderLegend(){
+  const D=S.D;
+  $('sSub').textContent=D.mode==='reg'?'ID3 with Standard Deviation Reduction · the forest averages the tree outputs':'ID3 with Information Gain · the forest takes the majority vote';
+  let h='<span class="it"><i class="dn"></i>Feature split</span>';
+  if(D.mode==='reg')h+='<span class="it"><i class="lf ramp"></i>Leaf = predicted '+esc(D.tname)+' (low → high)</span>';
+  else h+=D.classes.map(c=>{const s=S.colors.get(c);return `<span class="it"><i class="lf" style="background:${s[0]};border-color:${s[1]}"></i>${esc(clip(c,18))}</span>`;}).join('');
+  h+='<span class="it"><i class="rt"></i>Test record’s path</span>';
+  $('legend').innerHTML=h;
+}
+
+/* forest score over all records; `use` picks which trees may vote on record i */
+function score(use){
+  const D=S.D,F=S.forest,pairs=[];
+  for(let i=0;i<D.n;i++){
+    const trees=F.trees.filter(t=>use(t,i));
+    if(!trees.length)continue;
+    const get=id=>D.vals[id][i];
+    pairs.push([aggregate(D,trees.map(t=>walk(t.root,get))).value,D.y[i]]);
+  }
+  const n=pairs.length;
+  if(!n)return{n};
+  if(D.mode==='cls'){const hit=pairs.filter(p=>p[0]===p[1]).length;return{n,hit,acc:hit/n};}
+  let se=0,tot=0;const mean=pairs.reduce((a,p)=>a+p[1],0)/n;
+  pairs.forEach(([p,y])=>{se+=(p-y)**2;tot+=(y-mean)**2;});
+  return{n,rmse:Math.sqrt(se/n),r2:tot>0?1-se/tot:null};
+}
+
+function renderFoot(){
+  const el=$('foot');
+  if(!S.forest){el.innerHTML='';return;}
+  const D=S.D,F=S.forest;
+  let h=`<span class="chip">Trees <b>${F.trees.length}</b></span><span class="chip">Draws per tree <b>${F.size}</b> of ${D.n}</span><span class="chip">Features per split <b>${F.m}</b> of ${F.p}</span>`;
+  const all=score(()=>true),oob=score((t,i)=>!t.count[i]);
+  if(D.mode==='cls'){
+    h+=`<span class="chip good">Training accuracy <b>${(100*all.acc).toFixed(1)}%</b> (${all.hit}/${all.n})</span>`;
+    h+=`<span class="chip good" title="Each record is judged only by trees that never drew it">Out-of-bag accuracy <b>${oob.n?(100*oob.acc).toFixed(1)+'%':'–'}</b>${oob.n?` (${oob.hit}/${oob.n})`:''}</span>`;
+  }else{
+    h+=`<span class="chip good">Training RMSE <b>${fmt(all.rmse,3)}</b></span><span class="chip good">R² <b>${all.r2==null?'–':fmt(all.r2,3)}</b></span>`;
+    h+=`<span class="chip good" title="Each record is judged only by trees that never drew it">Out-of-bag RMSE <b>${oob.n?fmt(oob.rmse,3):'–'}</b></span>`;
+  }
+  if(S.dirty)h+='<span class="chip stale">Data or settings changed — press Build forest to refresh</span>';
+  el.innerHTML=h;
+}
+
+/* ================= hover tooltip ================= */
+const tip=$('tip');
+function tipHTML(key){
+  const D=S.D,reg=D.mode==='reg';
+  const {t,n}=lookup(key);
+  const imp=reg?'SD':'E';
+  const dist=st=>reg?`mean ${fmt(st.mean)} · SD ${f4(st.sd)}`:st.counts.map(c=>`${esc(c[0])} ${c[1]}`).join(', ');
+  let h=`<div class="path">Tree ${t.i+1}${n.path.length?' · '+n.path.map(esc).join(' → '):' · root'}</div>`;
+  if(n.leaf){
+    h+=`<div class="th">Prediction: <b>${esc(reg?fmt(n.pred):n.pred)}</b></div>`;
+    h+=`<div class="m">${n.n} sampled record${n.n>1?'s':''} · ${dist(n.st)}</div>`;
+    h+=reg?`<div class="f">leaf value = mean of the ${n.n} target value${n.n>1?'s':''}</div>`:`<div class="f">Entropy = ${f4(n.st.imp)}</div>`;
+    if(reg&&n.st.vals.length>1)h+=`<div class="m">values: ${n.st.vals.slice(0,14).map(v=>fmt(v,3)).join(', ')}${n.st.vals.length>14?', …':''}</div>`;
+    const why={pure:reg?`SD ≤ stop threshold`:'Pure — every record has the same class',depth:'Maximum depth reached',nosplit:'No feature left that can split these records further'}[n.reason];
+    h+=`<div class="m">${why}${!reg&&n.reason!=='pure'?' → majority class':''}${reg&&n.reason!=='pure'?' → mean':''}</div>`;
+    return h;
+  }
+  const sp=n.split,f=sp.f;
+  const title=isNum(f.type)?`${esc(f.name)} ≤ ${fmt(sp.t)}`:esc(f.name);
+  h+=`<div class="th">Split on <b>${title}</b></div>`;
+  h+=`<div class="big"><span>${reg?'Std. Deviation Reduction (SDR)':'Information Gain (IG)'}</span><b>${f4(sp.score)}</b></div>`;
+  h+=`<div class="f">${reg?'SDR':'IG'} = ${imp}(S) − Σ (|Sᵥ|/|S|)·${imp}(Sᵥ)</div>`;
+  h+=`<div class="f">&nbsp;&nbsp;&nbsp;= ${f4(sp.pimp)} − ${f4(sp.weighted)} = <b>${f4(sp.score)}</b></div>`;
+  h+=`<div class="m">S: ${n.n} sampled records · ${dist(n.st)}</div>`;
+  h+=`<table><tr><th>Branch</th><th>n</th><th>${reg?'mean':'classes'}</th><th>${imp}</th><th>weight</th></tr>`;
+  sp.branches.forEach(b=>{
+    h+=`<tr><td>${esc(b.label)}</td><td>${b.rows.length}</td><td>${reg?fmt(b.st.mean,3):b.st.counts.map(c=>esc(c[0])+' '+c[1]).join(', ')}</td><td>${f4(b.st.imp)}</td><td>${b.rows.length}/${n.n}</td></tr>`;
+  });
+  h+='</table>';
+  const mx=Math.max(...sp.cands.map(c=>c.score),1e-12);
+  h+=`<div class="sub">${reg?'SDR':'Gain'} of the features drawn here (${n.tried} of ${sp.pool})</div>`;
+  sp.cands.forEach(c=>{
+    const nm=isNum(c.f.type)?`${c.f.name} ≤ ${fmt(c.t)}`:c.f.name;
+    h+=`<div class="cand${c.chosen?' ch':''}"><span title="${esc(nm)}">${esc(nm)}</span><span class="bar"><i style="width:${Math.max(0,c.score/mx*100)}%"></i></span><span>${f4(c.score)}</span></div>`;
+  });
+  return h;
+}
+
+/* a node is addressed as "tree:node" */
+let hovKey=null,pinKey=null,lastX=0,lastY=0;
+const ptip=$('ptip');
+function lookup(key){const [a,b]=key.split(':').map(Number),t=S.forest.trees[a];return{t,n:t.all[b]};}
+const cardEl=i=>document.querySelector(`#grid .card[data-t="${i}"]`);
+const nodeEl=key=>{const [a,b]=key.split(':'),c=cardEl(a);return c?c.querySelector(`.node[data-id="${b}"]`):null;};
+const keyOf=g=>g.closest('.card').dataset.t+':'+g.dataset.id;
+
+/* repaint node / edge / table-row highlights from the hovered and held nodes */
+function refresh(){
+  document.querySelectorAll('.node.hv,.node.pin,.edge.on,.elab.on').forEach(e=>e.classList.remove('hv','pin','on'));
+  document.querySelectorAll('#tbl tr.hl').forEach(e=>e.classList.remove('hl'));
+  if(!S.forest)return;
+  const mark=(key,cls)=>{
+    const el=nodeEl(key);if(!el)return;
+    el.classList.add(cls);
+    const card=el.closest('.card');
+    for(let c=lookup(key).n;c&&c.parent;c=c.parent)card.querySelectorAll(`[data-c="${c.id}"]`).forEach(e=>e.classList.add('on'));
+  };
+  if(pinKey!=null)mark(pinKey,'pin');
+  if(hovKey!=null)mark(hovKey,'hv');
+  const key=hovKey!=null?hovKey:pinKey;
+  if(key!=null&&!S.dirty)lookup(key).n.rows.forEach(r=>{const tr=document.querySelector(`#tbl tr[data-r="${r}"]`);if(tr)tr.classList.add('hl');});
+}
+
+/* hover tooltip: follows the cursor; not shown for the node that is already held */
+function placeTip(x,y){
+  const w=tip.offsetWidth,h=tip.offsetHeight,vw=innerWidth,vh=innerHeight;
+  let l=x+16,t=y+16;
+  if(l+w>vw-8)l=Math.max(8,x-w-16);
+  if(t+h>vh-8)t=Math.max(8,vh-h-8);
+  tip.style.left=l+'px';tip.style.top=t+'px';
+}
+function setHover(key,x,y){
+  if(hovKey!==key){
+    hovKey=key;refresh();
+    if(key!=null&&key!==pinKey)tip.innerHTML=tipHTML(key);
+  }
+  if(key!=null&&key!==pinKey){tip.style.display='block';placeTip(x,y);}
+  else tip.style.display='none';
+}
+
+/* held tooltip: stays beside its node until released or replaced */
+function positionPinned(){
+  if(pinKey==null){ptip.style.display='none';return;}
+  const el=nodeEl(pinKey);
+  if(!el){ptip.style.display='none';return;}
+  const r=el.getBoundingClientRect(),wr=$('wrap').getBoundingClientRect();
+  const visible=r.bottom>wr.top&&r.top<wr.bottom&&r.right>wr.left&&r.left<wr.right;
+  ptip.style.display='block';
+  ptip.style.visibility=visible?'visible':'hidden';
+  const w=ptip.offsetWidth,h=ptip.offsetHeight,vw=innerWidth,vh=innerHeight;
+  let l=r.right+12;
+  if(l+w>vw-8)l=r.left-w-12;
+  if(l<8)l=Math.max(8,Math.min(vw-w-8,r.left));
+  let t=r.top;
+  if(t+h>vh-8)t=Math.max(8,vh-h-8);
+  ptip.style.left=l+'px';ptip.style.top=t+'px';
+}
+function pin(key){
+  pinKey=key;
+  ptip.innerHTML='<div class="pinbadge">Held — click the node again or press Esc to release</div>'+tipHTML(key);
+  refresh();positionPinned();
+  if(hovKey===key)tip.style.display='none';
+}
+function unpin(){
+  if(pinKey==null)return;
+  pinKey=null;ptip.style.display='none';refresh();
+  if(hovKey!=null){tip.innerHTML=tipHTML(hovKey);tip.style.display='block';placeTip(lastX,lastY);}
+}
+function releaseAll(){
+  pinKey=null;hovKey=null;
+  tip.style.display='none';ptip.style.display='none';
+  refresh();
+}
+
+const host=$('grid');
+host.addEventListener('mousemove',e=>{
+  lastX=e.clientX;lastY=e.clientY;
+  const g=e.target.closest('.node');
+  setHover(g?keyOf(g):null,lastX,lastY);
+});
+host.addEventListener('mouseleave',()=>setHover(null));
+$('wrap').addEventListener('click',e=>{
+  lastX=e.clientX;lastY=e.clientY;
+  if(e.target.closest('.wbtn')){e.target.closest('.card').classList.toggle('wide');applyScale();return;}
+  if(e.pointerType==='touch'||e.pointerType==='pen'){hovKey=null;tip.style.display='none';}
+  const g=e.target.closest('.node');
+  if(!g){unpin();return;}                 // click on empty space releases
+  const key=keyOf(g);
+  if(pinKey===key)unpin();                // click the held node again: release
+  else pin(key);                          // click another node: the hold moves to it
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')unpin();});
+/* capture: also catches the scroll of each tree's own box */
+$('wrap').addEventListener('scroll',()=>{setHover(null);positionPinned();},true);
+addEventListener('scroll',positionPinned);
+addEventListener('resize',positionPinned);
+
+/* ================= init ================= */
+renderPct();
+loadPreset('xbox');
+window.__rf={S,prepare,buildTree,buildForest,walk,aggregate,score};
+})();
+</script>
+</body>
+</html>
